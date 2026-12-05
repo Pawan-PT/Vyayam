@@ -643,7 +643,7 @@ def coach_add_athlete(request):
         # Build step 2: blank, bad, under-18 or over-100 ages are refused and
         # never saved as a default (was 22). DA-P4: V1 is 18+ (Appendix B).
         from .validation import parse_age
-        age, age_err = parse_age(age_str, 100)
+        age, age_err = parse_age(age_str)
 
         if not name:
             error = 'Athlete name is required.'

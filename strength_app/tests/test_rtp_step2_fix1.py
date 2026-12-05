@@ -29,14 +29,13 @@ def msgs(resp):
 
 class TestParseAge(TestCase):
     def test_cases(self):
-        for v in BAD + [None, '121']:
+        for v in BAD + [None] + OVER_100:
             with self.subTest(v=v):
-                self.assertEqual(parse_age(v, 120), (None, 'bad'))
-        self.assertEqual(parse_age('17', 120), (None, 'minor'))
-        self.assertEqual(parse_age(' 18 ', 120), (18, None))
-        self.assertEqual(parse_age('120', 120), (120, None))
-        self.assertEqual(parse_age('101', 100), (None, 'bad'))
-        self.assertEqual(parse_age(30, 100), (30, None))
+                self.assertEqual(parse_age(v), (None, 'bad'))
+        self.assertEqual(parse_age('17'), (None, 'minor'))
+        self.assertEqual(parse_age(' 18 '), (18, None))
+        self.assertEqual(parse_age('100'), (100, None))
+        self.assertEqual(parse_age(30), (30, None))
 
 
 class TherapistBase(TestCase):
@@ -74,7 +73,7 @@ class TestF1TherapistInviteAccept(TherapistBase):
             self.assertEqual(PatientProfile.objects.get(user_id=link.patient_id).age, int(age))
 
     def test_accept_refuses_minor_or_missing_age(self):
-        for i, age in enumerate((17, None, 13, 150)):
+        for i, age in enumerate((17, None, 13, 101, 120, 121, 150)):
             with self.subTest(age=age):
                 u = User.objects.create_user('legacy%d' % i)
                 link = TherapistPatientLink.objects.create(

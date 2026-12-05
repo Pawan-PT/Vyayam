@@ -64,7 +64,7 @@ def identity_post(age, phone='9876543210'):
 
 
 class TestOnboardingAge(TestCase):
-    """Brief items 4-5: blank / bad age refused; the 18+ wall holds; 18-120 accepted."""
+    """Brief items 4-5: blank / bad age refused; the 18+ wall holds; 18-100 accepted (model range)."""
 
     def setUp(self):
         cache.clear()
@@ -78,6 +78,8 @@ class TestOnboardingAge(TestCase):
                  ('abc', 'Please enter your age in years.'),
                  ('25.5', 'Please enter your age in years.'),
                  ('0', 'Please enter your age in years.'),
+                 ('101', 'Please enter your age in years.'),
+                 ('120', 'Please enter your age in years.'),
                  ('121', 'Please enter your age in years.'),
                  ('17', 'You must be 18 or older to use VYAYAM.')]
         for i, (age, msg) in enumerate(cases):
@@ -104,7 +106,7 @@ class TestOnboardingAge(TestCase):
                                       'consent_id': None})
 
     def test_accepted_edges(self):
-        for i, age in enumerate(('18', '120')):
+        for i, age in enumerate(('18', '100')):
             with self.subTest(age=age):
                 resp = self.client.post(IDENTITY, identity_post(age, phone='98765432%02d' % i),
                                         REMOTE_ADDR='10.2.2.%d' % i)

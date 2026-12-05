@@ -24,19 +24,21 @@ def safe_int(value, default, lo, hi):
 
 
 ADULT_AGE = 18
+MAX_AGE = 100  # PatientProfile.age MaxValueValidator(100)
 
 
-def parse_age(value, hi):
+def parse_age(value):
     """Build step 2: the one age check for every path that saves an age.
 
+    Accepts 18-100, the PatientProfile.age validator range, on every path.
     Returns (age, None), (None, 'bad') for blank, not a whole number or outside
-    1..hi, or (None, 'minor') for 1-17. Never clamps and never returns a default:
+    1..MAX_AGE, or (None, 'minor') for 1-17. Never clamps and never returns a default:
     a refused age must save nothing."""
     try:
         age = int(str('' if value is None else value).strip())
     except ValueError:
         return None, 'bad'
-    if age < 1 or age > hi:
+    if age < 1 or age > MAX_AGE:
         return None, 'bad'
     if age < ADULT_AGE:
         return None, 'minor'

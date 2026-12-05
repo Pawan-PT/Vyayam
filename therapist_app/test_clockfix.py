@@ -199,7 +199,7 @@ class ProgramStartLocalDateTests(_Base):
         pu = User.objects.create_user(username=f'clk_new_{h}_{m}', password='pass')
         link = TherapistPatientLink.objects.create(
             therapist=self.therapist, patient=pu, status='pending',
-            full_name='New Patient', phone=f'90000{h:02d}{m:02d}77')
+            full_name='New Patient', phone=f'90000{h:02d}{m:02d}77', age=30)
         self.client.force_login(self.therapist.user)
         with frozen(DAY, h, m):
             self.client.post(reverse('therapist_simulate_accept', args=[link.id]))

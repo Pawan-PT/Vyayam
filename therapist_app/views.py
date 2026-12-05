@@ -628,7 +628,7 @@ def _check_age(request, value, where):
     Returns (age, None) or (None, reason) after flashing a message. Never a
     default. Under 18 also asks the guardian consent gate, which fails closed."""
     from strength_app.validation import parse_age
-    age, err = parse_age(value, 100)
+    age, err = parse_age(value)
     if err == 'minor':
         from strength_app.rtp import guardian
         guardian.child_write_allowed(where=where)
@@ -714,7 +714,7 @@ def simulate_accept_invite(request, link_id):
     # Build step 2: no PatientProfile for a missing, bad or under-18 age
     # (was `link.age or 30`, and get_or_create skips model validators).
     from strength_app.validation import parse_age
-    age, age_err = parse_age(link.age, 100)
+    age, age_err = parse_age(link.age)
     if age_err:
         if age_err == 'minor':
             from strength_app.rtp import guardian

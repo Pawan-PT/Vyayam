@@ -454,7 +454,7 @@ def onboarding_identity(request):
         # Age validation. Build step 2: a blank or bad age is refused, never
         # read as a default (it used to become 25: fail-open).
         from .validation import parse_age
-        age, age_err = parse_age(request.POST.get('age'), 120)
+        age, age_err = parse_age(request.POST.get('age'))  # 18-100, as the model
         if age_err == 'bad':
             messages.error(request, 'Please enter your age in years.')
             return render(request, 'strength_app/onboarding_identity.html', {
