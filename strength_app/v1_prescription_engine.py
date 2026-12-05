@@ -1146,6 +1146,14 @@ def generate_v1_session(patient):
             'cooldown': {}, 'session_summary': {},
         }
 
+    # ── 0-back. Back lane (step 3a, E-O4): injured -> therapist only,
+    # medical/unknown -> doctor text. No app exercises, no swap. Not
+    # behind RTP_ENABLED. ───────────────────────────────────────────────
+    from .back_lane import back_lane as _back_lane, stopped_session
+    _lane = _back_lane(patient)
+    if _lane:
+        return stopped_session(patient, _lane)
+
     # ── 0a. RTP medical hold (S12): a held athlete gets no session ───────
     from django.conf import settings as _settings
     if getattr(_settings, 'RTP_ENABLED', False):

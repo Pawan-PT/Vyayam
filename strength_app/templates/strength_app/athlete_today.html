@@ -60,6 +60,9 @@
   <span class="material-symbols-outlined" style="font-size:2.4rem; color:#f4be4f;">pause_circle</span>
   <div style="font-weight:800; margin-top:8px;">Training paused</div>
   <div style="color:#93a098; font-size:.86rem; margin-top:4px;">{{ session_stop_reason }}</div>
+  {% if back_lane and back_lane.therapist_plan %}
+  <a href="{% url 'therapist_session_today' %}" data-back-lane="therapist-plan" style="display:inline-block; margin-top:12px; font-weight:700;">Open your therapist's plan</a>
+  {% endif %}
 </div>
 {% elif working_sets %}
 <div class="ath-card">

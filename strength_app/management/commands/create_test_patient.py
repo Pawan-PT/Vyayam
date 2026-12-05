@@ -77,7 +77,11 @@ class Command(BaseCommand):
         ))
 
     def _create_test002(self):
-        """Female, 42yo, rehabilitation, knee pain, cycle tracking."""
+        """Female, 42yo, rehabilitation, knee pain, cycle tracking.
+
+        Step 3a: the knee-pain flag puts TEST002 in the therapist back lane.
+        She is not linked to a therapist, so she gets referral text only and
+        no app plan (see strength_app/back_lane.py)."""
         patient, created = PatientProfile.objects.get_or_create(
             patient_id='TEST002',
             defaults={

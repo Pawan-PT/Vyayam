@@ -60,6 +60,8 @@
           </label>
         </div>
         {% endfor %}
+      {% elif ai_session.back_lane %}
+        <div data-back-lane="{{ ai_session.back_lane.lane }}" style="color:#3d4f42;font-size:.85rem;">{% if ai_session.back_lane.lane == 'doctor' %}This athlete reported a health condition. The app makes no plan. They need a doctor first.{% else %}This athlete reported an injury or pain. The app makes no plan. Only their therapist's published plan applies.{% endif %}</div>
       {% else %}
         <div style="color:#3d4f42;opacity:.5;font-size:.85rem;">No AI session available for this patient.</div>
       {% endif %}
