@@ -16,7 +16,9 @@ HOLD_ON_WORSE = True
 
 # UNSIGNED, wording needs physio mentor review. Shown to the athlete when held.
 # No clinical threshold or claim in it. Not a diagnosis.
-ATHLETE_HOLD_TEXT = 'Your training is paused. Please check with your therapist.'
+# Step 5: neutral owner ("the doctor or therapist treating you"), because a
+# hold may be a doctor or heart hold, which only a doctor clears.
+ATHLETE_HOLD_TEXT = 'Your training is paused. Please check with the doctor or therapist treating you before you train again.'
 
 # --- S9 comparator (compare_pain_feedback). All UNSIGNED. -------------------
 

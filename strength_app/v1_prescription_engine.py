@@ -1136,44 +1136,25 @@ def generate_v1_session(patient):
     Returns a session dict conforming to the spec. All 20 physio principles
     are encoded in this function and its helpers.
     """
-    # ── 0. Absolute stop (Principle 0 — do no harm) ──────────────────────
-    if patient.absolute_stop:
-        return {
-            'status': 'stopped',
-            'stop_reason': patient.absolute_stop_reason or 'Absolute stop flag is set. Please consult your clinician.',
-            'meta': {'patient_id': patient.patient_id, 'patient_name': patient.name},
-            'modifiers_applied': {}, 'warmup': {}, 'working_sets': [],
-            'cooldown': {}, 'session_summary': {},
-        }
-
-    # ── 0-back. Back lane (step 3a, E-O4): injured -> therapist only,
-    # medical/unknown -> doctor text. No app exercises, no swap. Not
-    # behind RTP_ENABLED. ───────────────────────────────────────────────
-    from .back_lane import back_lane as _back_lane, stopped_session
-    _lane = _back_lane(patient)
-    if _lane:
-        # Step 3b (E-O4): tell the treating therapist (one open alert).
+    # ── 0. Safety arbiter (step 5, E-O3): red > hold > back > amber >
+    # green. Red = absolute stop (Principle 0), doctor lane or youth block;
+    # hold = medical hold (read with RTP on or off); back = therapist lane
+    # (step 3a, E-O4). Any of these: no app exercises, no swap. Amber and
+    # green go on; the modifiers below are applied here, not there. ──────
+    from .safety_arbiter import decide, stopped_session, STOP_LANES
+    _decision = decide(patient)
+    if _decision['lane'] in STOP_LANES:
+        # Step 3b (E-O4, A s1_21): tell the treating therapist (one open
+        # alert) whenever an injured user is stopped, also when a hold or a
+        # youth block outranks the back lane. notify_therapist() itself skips
+        # anyone not in the therapist lane, and absolute stops.
         from .back_lane import notify_therapist
         try:
             notify_therapist(patient)
         except Exception:
             logging.getLogger(__name__).warning(
                 'back-lane handoff alert failed', exc_info=True)
-        return stopped_session(patient, _lane)
-
-    # ── 0a. RTP medical hold (S12): a held athlete gets no session ───────
-    from django.conf import settings as _settings
-    if getattr(_settings, 'RTP_ENABLED', False):
-        from .rtp import availability as _rtp_availability
-        if _rtp_availability.is_held(patient):
-            from .rtp.config import ATHLETE_HOLD_TEXT
-            return {
-                'status': 'stopped',
-                'stop_reason': ATHLETE_HOLD_TEXT,
-                'meta': {'patient_id': patient.patient_id, 'patient_name': patient.name},
-                'modifiers_applied': {}, 'warmup': {}, 'working_sets': [],
-                'cooldown': {}, 'session_summary': {},
-            }
+        return stopped_session(patient, _decision)
 
     # ── 0b. Drop-off / gap detection (Task 4) ────────────────────────────
     gap_adj = get_return_session_adjustments(patient)

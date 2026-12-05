@@ -12,9 +12,9 @@ writes or changes rehabilitation.
 A s1_20 / s1_21 / s5_25 (research/A/rules_A.yaml): a symptomatic athlete
 with no named clinician gets referral text and no progression.
 
-back_lane(patient) is the ONE public check. Every plan path calls it
-(generate_v1_session, legacy generate_prescription, session views).
-Steps 5 (safety arbiter) and 8 (holds) call it unchanged.
+back_lane(patient) is the ONE injury/condition check. Step 5's safety
+arbiter (safety_arbiter.decide) calls it unchanged, and every plan path
+calls the arbiter. Step 8 (holds) calls it unchanged.
 
 Doctor-lane wiring (referral records, holds) is step 6, not here.
 Patient-facing text below is listed in docs/MENTOR_REVIEW_QUEUE.md.
@@ -100,32 +100,24 @@ def back_lane(patient):
 
 
 def stop_response(request, patient, as_json=False):
-    """None for a healthy user. Otherwise the page (or JSON refusal) that
-    replaces a single app exercise: library, stretch, test or save."""
-    lane = back_lane(patient)
-    if not lane:
+    """None for a green or amber user. Otherwise the page (or JSON refusal)
+    that replaces a single app exercise: library, stretch, test or save.
+    Step 5: decided by the safety arbiter, so every route guarded here also
+    stops on red (absolute stop, doctor lane, youth block) and on hold."""
+    from .safety_arbiter import decide, STOP_LANES
+    decision = decide(patient)
+    if decision['lane'] not in STOP_LANES:
         return None
+    lane = decision['back_lane']
     if as_json:
         from django.http import JsonResponse
-        return JsonResponse({'success': False, 'error': lane['text'],
-                             'back_lane': lane['lane']}, status=403)
+        return JsonResponse({'success': False, 'error': decision['text'],
+                             'back_lane': lane['lane'] if lane else decision['lane'],
+                             'safety_lane': decision['lane']}, status=403)
     from django.shortcuts import render
     return render(request, 'strength_app/v1_stopped.html', {
-        'patient': patient, 'stop_reason': lane['text'], 'back_lane': lane,
+        'patient': patient, 'stop_reason': decision['text'], 'back_lane': lane,
     })
-
-
-def stopped_session(patient, lane):
-    """The session dict every v1 caller gets for a back-lane user: no
-    exercises, the lane text as stop_reason."""
-    return {
-        'status': 'stopped',
-        'stop_reason': lane['text'],
-        'back_lane': dict(lane),
-        'meta': {'patient_id': patient.patient_id, 'patient_name': patient.name},
-        'modifiers_applied': {}, 'warmup': {}, 'working_sets': [],
-        'cooldown': {}, 'session_summary': {},
-    }
 
 
 # ---------------------------------------------------------------------------

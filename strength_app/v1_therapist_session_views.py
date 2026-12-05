@@ -59,10 +59,14 @@ def _require_patient(request):
         return None, redirect('patient_login')
     # Step 3a: only the therapist lane runs therapist work. A doctor-lane
     # key (medical/unknown) means no therapist handoff and no plan.
-    from .back_lane import back_lane, THERAPIST
-    lane = back_lane(patient)
-    if (not lane or lane['lane'] != THERAPIST
-            or not (patient.therapist_managed or lane['therapist_plan'])):
+    # Step 5: the arbiter decides; red and hold beat back, so a held or
+    # red user gets no therapist plan either (hold-vs-back is UNRESOLVED --
+    # HUMAN REVIEW; a therapist exception is a later step).
+    from .safety_arbiter import decide, BACK
+    decision = decide(patient)
+    if (decision['lane'] != BACK
+            or not (patient.therapist_managed
+                    or decision['back_lane']['therapist_plan'])):
         return None, redirect('v1_dashboard')
     return patient, None
 

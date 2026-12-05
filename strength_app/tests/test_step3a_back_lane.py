@@ -313,8 +313,15 @@ class RuleIds(LaneBase):
     def test_A_s1_21_under_18_symptomatic_escalates(self):
         # Step 2 blocks under-18 sign-up; a stored minor row still gets
         # no plan. Guardian notice is step 6, not wired here.
+        # Step 5: youth_block is red and beats the therapist lane, so the
+        # stored minor is stopped with the youth text, not a handoff.
+        from strength_app.youth import YOUTH_BLOCK_TEXT
         p = make_patient('S121', age=16, red_flags_json=['ankle_sprain_acute'])
-        self.assert_no_plan(generate_v1_session(p), bl.THERAPIST)
+        data = generate_v1_session(p)
+        self.assertEqual(data['status'], 'stopped')
+        self.assertEqual(data['working_sets'], [])
+        self.assertEqual(data['safety_lane'], 'red')
+        self.assertEqual(data['stop_reason'], YOUTH_BLOCK_TEXT)
 
     def test_A_s5_25_no_progression_no_tissue_named(self):
         p = make_patient('S525', red_flags_json=['rotator_cuff_partial'])

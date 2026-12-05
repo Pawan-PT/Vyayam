@@ -785,13 +785,14 @@ def prescription(request: HttpRequest):
         # Generate prescription using real backend
         prescription_data = generate_prescription(patient)
 
-        # Step 3a: back-lane users see the lane text; nothing is stored.
-        lane = (prescription_data.get('meta') or {}).get('back_lane')
-        if lane:
+        # Step 3a / step 5: a stopped user (red, hold, back lane) sees the
+        # stop text; nothing is stored.
+        meta = prescription_data.get('meta') or {}
+        if meta.get('safety_lane'):
             return render(request, 'strength_app/v1_stopped.html', {
                 'patient': patient,
-                'stop_reason': lane['text'],
-                'back_lane': lane,
+                'stop_reason': meta['stop_reason'],
+                'back_lane': meta.get('back_lane'),
             })
         
         # Convert ExerciseCategory enums to strings for JSON serialization

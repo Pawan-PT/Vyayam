@@ -181,3 +181,24 @@ Review before release:
 | Admin, PatientProfile.growth_stage | "Unknown", "Pre-PHV (unsigned)", "Circa-PHV (unsigned)", "Post-PHV (unsigned)" |
 | Admin fieldset title | "Youth (unsigned, read-only)" |
 | Youth block (stop_reason, strength_app/youth.py) | "Your plan needs a valid adult age (18 to 100). The app will not make a plan until your profile has one." |
+
+## Build step 5 - safety arbiter stop words (2026-12, athlete visible)
+
+One safety arbiter (strength_app/safety_arbiter.py) decides red > hold > back >
+amber > green on every plan path. Red, hold and back show no exercises. The
+hold text was "Your training is paused. Please check with your therapist.",
+which is wrong for a doctor or heart hold (only a doctor clears a heart flag),
+so it now names no owner. No diagnosis or body tissue is named (A s5_25).
+Review before release:
+
+| Where | Words |
+|---|---|
+| Medical hold (stop_reason, rtp/config.py ATHLETE_HOLD_TEXT; also the RTP status card) | "Your training is paused. Please check with the doctor or therapist treating you before you train again." |
+| Fail closed: arbiter error or missing / malformed profile (stop_reason) | "The app cannot check your safety details right now, so it will not show a plan. Please try again later." |
+| Youth block (stop_reason; see step 4) | "Your plan needs a valid adult age (18 to 100). The app will not make a plan until your profile has one." |
+
+The absolute-stop text is unchanged (the user's own red-flag answers, or
+"Absolute stop flag is set. Please consult your clinician."). The back-lane
+texts are the step 3a texts above. Pages guarded by stop_response (library,
+stretch, football tests, onboarding tests, saves) now also show the red and
+hold texts.

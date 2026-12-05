@@ -208,11 +208,17 @@ class TestEngineHold(RtpBase):
         self.assertEqual(data['working_sets'], [])
 
     @override_settings(RTP_ENABLED=False)
-    def test_flag_off_hold_row_is_ignored(self):
+    def test_flag_off_hold_row_still_stops(self):
+        # Build step 5: the safety arbiter reads medical_hold directly, so a
+        # stored hold stops the session with the RTP flag off too (it was
+        # ignored before step 5, which failed open).
         from strength_app.v1_prescription_engine import generate_v1_session
         AvailabilityStatus.objects.create(patient=self.athlete, medical_hold=True)
-        self.assertNotEqual(generate_v1_session(self.athlete).get('stop_reason'),
-                            __import__('strength_app.rtp.config', fromlist=['x']).ATHLETE_HOLD_TEXT)
+        data = generate_v1_session(self.athlete)
+        self.assertEqual(data['status'], 'stopped')
+        self.assertEqual(data['working_sets'], [])
+        self.assertEqual(data.get('stop_reason'),
+                         __import__('strength_app.rtp.config', fromlist=['x']).ATHLETE_HOLD_TEXT)
 
 
 class TestStructures(TestCase):
