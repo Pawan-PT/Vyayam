@@ -75,3 +75,49 @@ class ReturnAfterBreakLocalDateTests(TestCase):
         for h, m in TIMES:
             with self.subTest(now=f'{h:02d}:{m:02d}'):
                 self.assertEqual(self._adj(h, m), 'none')
+
+
+class _FrozenDate(date):
+    """date.today() pinned to DAY, so the old machine-clock code is tested
+    with both clocks frozen (the review's repro)."""
+    @classmethod
+    def today(cls):
+        return cls(DAY.year, DAY.month, DAY.day)
+
+
+class CoachAthleteStatusLocalDateTests(TestCase):
+    """v1_coach_views._athlete_status: days since the last session must be
+    counted in IST dates (review Finding 1)."""
+
+    def _status(self, session_date, h=12, m=0):
+        from types import SimpleNamespace
+        from strength_app import v1_coach_views
+        with frozen(h, m), mock.patch.object(v1_coach_views, 'date', _FrozenDate):
+            status, _label, days = v1_coach_views._athlete_status(
+                None, SimpleNamespace(session_date=session_date), None, None, None)
+        return status, days
+
+    def _status_db(self, when, h=12, m=0):
+        # Aware datetimes come back from the DB in UTC; mirror that.
+        return self._status(when.astimezone(ZoneInfo('UTC')), h, m)
+
+    def test_repro_session_0030_ist_14_days_ago(self):
+        # Last session 2026-02-24 00:30 IST, now 2026-03-10 12:00 IST.
+        self.assertEqual(self._status_db(ist(date(2026, 2, 24), 0, 30)), ('yellow', 14))
+
+    def test_repro_at_0030_ist_now(self):
+        self.assertEqual(self._status_db(ist(date(2026, 2, 24), 0, 30), 0, 30), ('yellow', 14))
+
+    def test_day_edges_all_session_times(self):
+        cases = ((13, 'yellow'), (14, 'yellow'), (15, 'red'))
+        for days, expected in cases:
+            for sh, sm in ((0, 0), (0, 30), (5, 29), (5, 30), (23, 59)):
+                when = ist(DAY - timedelta(days=days), sh, sm)
+                for h, m in TIMES:
+                    with self.subTest(days=days, session=f'{sh:02d}:{sm:02d}',
+                                      now=f'{h:02d}:{m:02d}'):
+                        self.assertEqual(self._status_db(when, h, m), (expected, days))
+
+    def test_plain_date_fallback(self):
+        self.assertEqual(self._status(DAY - timedelta(days=14)), ('yellow', 14))
+        self.assertEqual(self._status(DAY - timedelta(days=15)), ('red', 15))
