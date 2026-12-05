@@ -256,3 +256,25 @@ class InjuryEpisodeAdmin(admin.ModelAdmin):
     list_filter = ['pathway']
     search_fields = ['patient__name', 'patient__patient_id']
     readonly_fields = ['opened_at']
+
+
+# --- Build step 1: doctor role + referral record --------------------------------
+from .rtp.models import DoctorProfile, ReferralRecord  # noqa: E402
+
+
+@admin.register(DoctorProfile)
+class DoctorProfileAdmin(admin.ModelAdmin):
+    """The only way a DoctorProfile is created: no sign-up view exists. Needs the
+    model's add permission (superuser or a granted staff user)."""
+    list_display = ['name', 'registration_number', 'registration_council', 'is_active', 'created_at']
+    list_filter = ['is_active']
+    search_fields = ['name', 'registration_number']
+    readonly_fields = ['created_at']
+
+
+@admin.register(ReferralRecord)
+class ReferralRecordAdmin(_ReadOnlyAdmin):
+    """Written by strength_app/rtp/referral.py only."""
+    list_display = ['created_at', 'patient', 'doctor', 'rule_id', 'urgency', 'state']
+    list_filter = ['rule_id', 'urgency', 'state']
+    search_fields = ['patient__name', 'patient__patient_id', 'doctor__name']

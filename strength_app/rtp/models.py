@@ -1,6 +1,6 @@
 """RTP models. Tier 1: S1 AuditLog, S2 CoachTherapistLink, S3 AvailabilityStatus,
 S6 RehabPathway / RehabStage / InjuryEpisode. Tier 2: S5 ClearanceRecord,
-S7 Checkpoint / CheckpointMeasure.
+S7 Checkpoint / CheckpointMeasure. Build step 1: DoctorProfile / ReferralRecord.
 
 Registered under the strength_app app label (imported at the bottom of
 strength_app/models.py). FKs are strings so this module imports nothing from it.
@@ -226,3 +226,71 @@ class Notification(models.Model):
 
     def __str__(self):
         return f"{self.therapist_id} {self.kind} {'read' if self.read_at else 'unread'}"
+
+
+class DoctorProfile(models.Model):
+    """Build step 1. A real doctor who receives referrals. Created in the Django
+    admin only: there is no sign-up view. A doctor is not a TherapistProfile and
+    never resolves to a role in availability.resolve_role, so a doctor cannot lift
+    a hold, change a stage or status, or record a clearance or checkpoint."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                                related_name='doctor_profile')
+    name = models.CharField(max_length=200)
+    registration_number = models.CharField(max_length=60, unique=True)
+    registration_council = models.CharField(max_length=80, blank=True, default='')  # NMC / state council
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def clean(self):
+        from strength_app.models import TherapistProfile
+        if self.user_id and TherapistProfile.objects.filter(user_id=self.user_id).exists():
+            raise ValidationError('This user is a therapist and cannot also be a doctor.')
+
+    def save(self, *args, **kwargs):
+        self.clean()  # F1: also refused outside the admin form
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.name} ({self.registration_number})"
+
+
+class ReferralRecord(models.Model):
+    """Build step 1. Storage only for rules E-O1, E-O2 and E-O7: no rule reads it,
+    no view writes it, and it never lifts a hold, clears an athlete or changes a
+    plan. Written only by strength_app/rtp/referral.py. The source fields are
+    fixed once saved."""
+    RULE_CHOICES = [('E-O1', 'E-O1 not healthy'), ('E-O2', 'E-O2 red flag'),
+                    ('E-O7', 'E-O7 hold open')]
+    URGENT, ROUTINE = 'urgent', 'routine'
+    URGENCY_CHOICES = [(URGENT, 'Urgent'), (ROUTINE, 'Routine')]
+    OPEN, SEEN, CLOSED = 'open', 'seen', 'closed'
+    STATE_CHOICES = [(OPEN, 'Open'), (SEEN, 'Seen'), (CLOSED, 'Closed')]
+    SOURCE_FIELDS = ('patient_id', 'rule_id', 'source_red_flag_id', 'source_note')
+
+    patient = models.ForeignKey('strength_app.PatientProfile', on_delete=models.PROTECT,
+                                related_name='referrals')
+    doctor = models.ForeignKey(DoctorProfile, on_delete=models.PROTECT, related_name='referrals')
+    rule_id = models.CharField(max_length=8, choices=RULE_CHOICES)
+    source_red_flag = models.ForeignKey('strength_app.RedFlagEvent', null=True, blank=True,
+                                        on_delete=models.PROTECT, related_name='+')
+    source_note = models.CharField(max_length=200, blank=True, default='')
+    urgency = models.CharField(max_length=10, choices=URGENCY_CHOICES)
+    state = models.CharField(max_length=10, choices=STATE_CHOICES, default=OPEN)
+    created_by_role = models.CharField(max_length=12)  # therapist / system
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    seen_at = models.DateTimeField(null=True, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            old = type(self).objects.filter(pk=self.pk).values(*self.SOURCE_FIELDS).first()
+            if old and any(old[f] != getattr(self, f) for f in self.SOURCE_FIELDS):
+                raise ValidationError('A referral source cannot change.')
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.patient_id} {self.rule_id} {self.state}"

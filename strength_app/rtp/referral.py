@@ -1,0 +1,92 @@
+"""Build step 1: doctor referral storage for rules E-O1, E-O2 and E-O7.
+
+Storage only. No rule, view or gate calls this module yet (build step 6 wires
+it). A referral never lifts a hold, never clears an athlete, never changes a
+stage, status or plan. Every write, allowed or denied, goes to AuditLog.
+
+Under-18 athletes are refused until guardian consent (build step 2) ships:
+storing a referral would store child health data before consent.
+"""
+from django.utils import timezone
+
+from . import audit
+from . import availability as av
+from .models import DoctorProfile, ReferralRecord
+
+ADULT_AGE = 18
+
+
+def _deny(action, actor, role, patient, reason, **detail):
+    audit.log(action, 'denied', actor=actor, role=role or '', patient=patient,
+              reason=reason, **detail)
+    return None
+
+
+def is_minor(patient):
+    """Fail closed: a missing or bad age counts as a minor."""
+    age = getattr(patient, 'age', None)
+    return not isinstance(age, int) or isinstance(age, bool) or age < ADULT_AGE
+
+
+def create(patient, doctor, rule_id, urgency, *, actor=None, role=av.SYSTEM,
+           source_red_flag=None, source_note=''):
+    """Store one referral. The app ('system', no actor) or the athlete's therapist
+    may write one. The role comes from the actor, never from the caller (F2).
+    Returns the ReferralRecord, or None if denied."""
+    action = 'referral_create'
+    if av.is_doctor(actor):
+        return _deny(action, actor, av.DOCTOR, patient, 'doctor_cannot_refer')
+    if actor is None:
+        if role != av.SYSTEM:
+            return _deny(action, actor, role, patient, 'no_actor')
+    else:
+        if role == av.SYSTEM:
+            return _deny(action, actor, role, patient, 'actor_claims_system')
+        role = av.resolve_role(actor, patient)
+        if role != av.THERAPIST:
+            return _deny(action, actor, role, patient, 'therapist_or_system_only')
+    if is_minor(patient):
+        return _deny(action, actor, role, patient, 'minor_needs_consent')
+    if not isinstance(doctor, DoctorProfile) or not doctor.is_active:
+        return _deny(action, actor, role, patient, 'no_active_doctor')
+    if rule_id not in dict(ReferralRecord.RULE_CHOICES):
+        return _deny(action, actor, role, patient, 'bad_rule', rule_id=str(rule_id)[:8])
+    if urgency not in dict(ReferralRecord.URGENCY_CHOICES):
+        return _deny(action, actor, role, patient, 'bad_urgency', urgency=str(urgency)[:10])
+    if source_red_flag is not None and source_red_flag.patient_id != patient.pk:
+        return _deny(action, actor, role, patient, 'source_other_patient')
+    row = ReferralRecord.objects.create(
+        patient=patient, doctor=doctor, rule_id=rule_id, urgency=urgency,
+        source_red_flag=source_red_flag, source_note=str(source_note)[:200],
+        created_by_role=role)
+    audit.log(action, 'allowed', actor=actor, role=role, patient=patient,
+              referral_id=row.pk, rule_id=rule_id, urgency=urgency, doctor_id=doctor.pk)
+    return row
+
+
+def for_doctor(doctor):
+    """The only referrals a doctor may see: their own."""
+    if not isinstance(doctor, DoctorProfile) or not doctor.is_active:
+        return ReferralRecord.objects.none()
+    return ReferralRecord.objects.filter(doctor=doctor)
+
+
+def mark_seen(referral, *, actor):
+    """The named doctor records that the athlete was seen. Nothing else changes:
+    the hold, stage, status, clearances and plan stay as they are."""
+    action = 'referral_seen'
+    patient = referral.patient
+    if not isinstance(actor, DoctorProfile) or not actor.is_active:
+        return _deny(action, actor, av.resolve_role(actor, patient), patient, 'doctor_only',
+                     referral_id=referral.pk) or False
+    if referral.doctor_id != actor.pk:
+        return _deny(action, actor, av.DOCTOR, patient, 'other_doctor',
+                     referral_id=referral.pk) or False
+    if referral.state != ReferralRecord.OPEN:
+        return _deny(action, actor, av.DOCTOR, patient, 'not_open',
+                     referral_id=referral.pk) or False
+    referral.state, referral.seen_at = ReferralRecord.SEEN, timezone.now()
+    referral.save(update_fields=['state', 'seen_at', 'updated_at'])
+    audit.log(action, 'allowed', actor=actor, role=av.DOCTOR, patient=patient,
+              referral_id=referral.pk)
+    return True

@@ -746,3 +746,18 @@ Needs `EXHIBITION_MODE=True`. Laptop at 1366 x 768 and at 1280 x 800, browser zo
 5. Scroll down from the hero: the title "How a plan changes" and every section below are the same as before.
 6. Compare the hero numbers with the symmetry table (Lunge row) and the "What changed" table (lunge row, Level and Weaker-side sets columns). They match.
 7. No red anywhere in the hero. With the flag off the page gives 404.
+
+## Part S1 - Doctor role + referral record (build step 1, storage only)
+
+Laptop, any browser. Run locally with `DJANGO_SECRET_KEY=test-key DJANGO_DEBUG=True RTP_ENABLED=True`, after `migrate`. Nothing patient-facing changes in this step.
+
+1. Log in to `/admin/` as a superuser. "Doctor profiles" and "Referral records" are listed under STRENGTH_APP.
+2. Doctor profiles > Add. Pick a user, enter a name, leave "Registration number" empty, Save: the form says the field is required. Enter `NMC-TEST-1`, Save: the doctor is listed.
+3. Add a second doctor with the same registration number: the form refuses it (unique).
+4. Log in to `/admin/` as a staff user with no extra permissions: "Doctor profiles" is not shown, and `/admin/strength_app/doctorprofile/add/` gives 403.
+5. Referral records > the "Add" button is absent; opening `/admin/strength_app/referralrecord/add/` gives 403. Rows are read-only.
+6. Sign-up check: open `/`, the patient sign-up and the therapist sign-up pages. None offers a doctor sign-up.
+7. In `python manage.py shell`: place a hold on an adult test athlete (`av.place_hold(p, role='system')`), store a referral (`referral.create(p, doc, 'E-O2', 'urgent')`), then `referral.mark_seen(r, actor=doc)`. Reload the athlete's availability in admin: medical hold is still ticked, the stage is unchanged.
+8. In the same shell, `av.lift_hold(p, actor=doc, role='therapist')` returns False, and Audit logs shows a `lift_hold` denied row with role `doctor`.
+9. Repeat step 7 for an athlete aged 17: `referral.create` returns None and Audit logs shows `referral_create` denied, reason `minor_needs_consent`.
+10. Patient and therapist pages look and behave as before (spot-check today's session, the therapist console and a camera page).

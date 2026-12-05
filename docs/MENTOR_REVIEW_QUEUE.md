@@ -97,3 +97,15 @@ safety/red class. Review before any flag flips:
 | pelvis_still | "Keep your pelvis still" |
 | press_even | "Press both arms up together" |
 | row_sit_tall | "Sit tall — pull with your back" |
+
+## Build step 1 - doctor referral words (2026-12, storage only, not patient-visible)
+
+These labels exist only in the Django admin and in stored rows. No patient or
+therapist page shows them yet. Review before build step 6 shows any of them:
+
+| Where | Words |
+|---|---|
+| ReferralRecord.rule_id labels | "E-O1 not healthy", "E-O2 red flag", "E-O7 hold open" |
+| ReferralRecord.urgency | "Urgent", "Routine" |
+| ReferralRecord.state | "Open", "Seen", "Closed" |
+| Doctor role name | "doctor" (a registered medical practitioner; registration number required) |

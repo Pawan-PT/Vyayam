@@ -14,12 +14,33 @@ Everything here is inert unless settings.RTP_ENABLED is on.
 from django.conf import settings
 
 from . import audit, config
-from .models import AvailabilityStatus, ClearanceRecord, CoachTherapistLink, InjuryEpisode
+from .models import (AvailabilityStatus, ClearanceRecord, CoachTherapistLink, DoctorProfile,
+                     InjuryEpisode)
 
 AVAILABLE, MODIFIED, REHAB_STAGE, RESTRICTED = 'available', 'modified', 'rehab_stage', 'restricted'
 MEDICAL_HOLD = 'medical hold'
 
 THERAPIST, COACH, SYSTEM = 'therapist', 'coach', 'system'
+# Build step 1: a doctor receives referrals only. Never returned by resolve_role,
+# and it overrides any role a caller passes, so it can never pass a therapist check.
+DOCTOR = 'doctor'
+
+
+def is_doctor(actor):
+    """True for a DoctorProfile, and for any profile whose user also has one
+    (F1: fail closed whichever profile was added first)."""
+    if actor is None:
+        return False
+    if isinstance(actor, DoctorProfile):
+        return True
+    user_id = getattr(actor, 'user_id', None)
+    return user_id is not None and DoctorProfile.objects.filter(user_id=user_id).exists()
+
+
+def _role_for(actor, patient, role):
+    if is_doctor(actor):
+        return DOCTOR
+    return role or resolve_role(actor, patient)
 
 # Loosest to tightest. A coach may only move to an equal or higher rank.
 _RANK = {AVAILABLE: 0, MODIFIED: 1, RESTRICTED: 2}
@@ -67,7 +88,7 @@ def has_active_episode(patient):
 
 def resolve_role(actor, patient):
     """therapist, coach or None. `actor` is a TherapistProfile."""
-    if actor is None:
+    if actor is None or is_doctor(actor):
         return None
     if patient.assigned_therapist_id == actor.id:
         return THERAPIST
@@ -118,7 +139,7 @@ def place_hold(patient, *, actor=None, role=SYSTEM, reason=''):
 
 def lift_hold(patient, *, actor, role=None):
     """Therapist only."""
-    role = role or resolve_role(actor, patient)
+    role = _role_for(actor, patient, role)
     if role != THERAPIST:
         return _deny('lift_hold', actor, role, patient, 'therapist_only')
     row = _get_or_create(patient)
@@ -130,7 +151,7 @@ def lift_hold(patient, *, actor, role=None):
 
 def set_stage(patient, number, *, actor, role=None):
     """Therapist only. The only path that writes a stage number."""
-    role = role or resolve_role(actor, patient)
+    role = _role_for(actor, patient, role)
     if role != THERAPIST:
         return _deny('set_stage', actor, role, patient, 'therapist_only', stage=number)
     if not isinstance(number, int) or isinstance(number, bool) or number < 1:
@@ -147,7 +168,7 @@ def set_stage(patient, number, *, actor, role=None):
 def set_base_status(patient, new_status, *, actor, role=None):
     """available / modified / restricted. Rehab stage goes through set_stage.
     The app can never call this successfully."""
-    role = role or resolve_role(actor, patient)
+    role = _role_for(actor, patient, role)
     if new_status not in _RANK:
         return _deny('set_status', actor, role, patient, 'bad_status', requested=new_status)
     if role not in (THERAPIST, COACH):
