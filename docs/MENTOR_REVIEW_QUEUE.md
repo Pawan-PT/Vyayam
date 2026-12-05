@@ -151,3 +151,21 @@ same three lane texts above (pages) or return them as the refusal message
 Fix 2: v1_stopped.html footer for the doctor lane now reads "Please speak with your doctor." (was "Please speak with your physiotherapist or GP. Once cleared, you can resume your programme from the dashboard.", which the therapist lane and other stops keep). The pre-match stretch overview, cooldown, session-complete, post-session feedback and legacy gate-test pages show the same lane texts or send the user to the session page.
 
 Fix 3 adds no new words. The football test battery, onboarding strength tests, asymmetry and onboarding complete pages show the same lane texts for a back-lane user; onboarding complete no longer shows "Your Starting Plan" to them.
+
+## Build step 3b - therapist handoff words (2026-12, therapist visible)
+
+A linked user who self-reports an injury key gets no app plan (step 3a). Their
+treating therapist (latest active link) gets one alert in the therapist Alerts
+inbox. The message quotes the user's own onboarding answer; it adds no app
+diagnosis. Review before release:
+
+| Where | Words |
+|---|---|
+| Alert type label | "Injury reported: therapist plan needed" |
+| Alert message | "Patient self-reported in the app: <their onboarding answer(s)>. The app has stopped its own plan for them. Only a plan you publish will run." |
+| Alerts inbox link | "Open Program Builder to publish their plan" |
+
+The quoted answers are the existing onboarding option labels (RED_FLAG_OPTIONS),
+which already name conditions such as ACL or rotator cuff. They are the
+user's own words to the therapist, not app copy to the patient; the mentor may
+prefer body-area wording.

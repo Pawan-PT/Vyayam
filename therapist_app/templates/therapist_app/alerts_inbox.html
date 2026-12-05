@@ -24,6 +24,9 @@
         <span style="color:#888;font-size:.78rem;"> {{ alert.created_at|date:"D, j M Y · H:i" }}</span>
       </div>
       <div style="color:#444;margin-top:4px;">{{ alert.message }}</div>
+      {% if alert.alert_type == 'back_lane' %}
+      <a class="t-link" data-back-lane-alert="{{ alert.id }}" href="{% url 'therapist_patient_detail' alert.link.id %}?tab=builder" style="display:inline-block;margin-top:6px;font-weight:700;">Open Program Builder to publish their plan</a>
+      {% endif %}
     </div>
     {% if not alert.is_reviewed %}
     <form method="post" action="{% url 'therapist_alert_reviewed' alert.id %}" style="margin:0;flex-shrink:0;">

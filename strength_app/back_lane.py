@@ -126,3 +126,69 @@ def stopped_session(patient, lane):
         'modifiers_applied': {}, 'warmup': {}, 'working_sets': [],
         'cooldown': {}, 'session_summary': {},
     }
+
+
+# ---------------------------------------------------------------------------
+# Step 3b: tell the treating therapist (E-O4 "run only work prescribed by the
+# named treating therapist" needs that therapist to know).
+# ---------------------------------------------------------------------------
+
+HANDOFF_ALERT_TYPE = 'back_lane'
+
+
+def handoff_message(keys):
+    """Therapist-facing text: what the user self-reported, no app diagnosis."""
+    from .v1_onboarding_views import RED_FLAG_OPTIONS
+    labels = dict(RED_FLAG_OPTIONS)
+    reported = '; '.join(labels.get(k, k) for k in keys)
+    return (
+        'Patient self-reported in the app: %s. The app has stopped its own '
+        'plan for them. Only a plan you publish will run.' % reported)
+
+
+def notify_therapist(patient):
+    """Create (or refresh) the one open back-lane handoff alert for the
+    treating therapist. Returns the Alert or None.
+
+    Fires only when the user is in the therapist lane because of a
+    self-reported injury key AND has an active TherapistPatientLink (latest
+    one, see _active_link). No alert for: healthy users, unlinked users
+    (3a referral text), doctor-lane keys, absolute-stop red flags, or a
+    therapist invite alone (therapist_managed with no injury key: the
+    inviting therapist already knows).
+    One open alert per link (DB constraint); a reviewed alert for the same
+    report is not repeated.
+    """
+    lane = back_lane(patient)
+    if not lane or lane['lane'] != THERAPIST or patient.absolute_stop:
+        return None
+    keys = sorted({k for k in _flags(patient) if FLAG_LANES.get(k) == THERAPIST})
+    if not keys:
+        return None
+    from .v1_therapist_session_views import _active_link
+    link = _active_link(patient)
+    if link is None:
+        return None
+    from django.db import IntegrityError, transaction
+    from therapist_app.models import Alert
+    msg = handoff_message(keys)
+    mine = Alert.objects.filter(link=link, alert_type=HANDOFF_ALERT_TYPE)
+    open_alert = mine.filter(is_reviewed=False).first()
+    if open_alert:
+        if open_alert.message != msg:
+            open_alert.message = msg
+            open_alert.save(update_fields=['message'])
+        return open_alert
+    seen = mine.filter(message=msg)
+    last_change = (patient.red_flag_events.order_by('-changed_at')
+                   .values_list('changed_at', flat=True).first())
+    if last_change is not None:
+        seen = seen.filter(created_at__gte=last_change)
+    if seen.exists():
+        return None          # same report already reviewed; no new change
+    try:
+        with transaction.atomic():
+            return Alert.objects.create(
+                link=link, alert_type=HANDOFF_ALERT_TYPE, message=msg)
+    except IntegrityError:   # a parallel request made the open one
+        return mine.filter(is_reviewed=False).first()
