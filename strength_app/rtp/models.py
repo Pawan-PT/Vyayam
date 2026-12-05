@@ -1,6 +1,7 @@
 """RTP models. Tier 1: S1 AuditLog, S2 CoachTherapistLink, S3 AvailabilityStatus,
 S6 RehabPathway / RehabStage / InjuryEpisode. Tier 2: S5 ClearanceRecord,
 S7 Checkpoint / CheckpointMeasure. Build step 1: DoctorProfile / ReferralRecord.
+Build step 2: GuardianConsent / GuardianNoticeRoute.
 
 Registered under the strength_app app label (imported at the bottom of
 strength_app/models.py). FKs are strings so this module imports nothing from it.
@@ -294,3 +295,67 @@ class ReferralRecord(models.Model):
 
     def __str__(self):
         return f"{self.patient_id} {self.rule_id} {self.state}"
+
+
+class GuardianConsent(models.Model):
+    """Build step 2: guardian consent for rules E-G1 and E-G2 and the consent gate
+    in E-O9. Written only by strength_app/rtp/guardian.py.
+
+    Status is pending or withdrawn ONLY. There is no verified or valid status, and
+    no code path may add or set one: rule E-G4 (parent identity method) is off
+    until the owner picks a DPDP Rules 2025 rule-10 route. So no consent is ever
+    valid yet, and every gate that asks fails closed. save() refuses any other
+    status and refuses a withdrawn record going back to pending.
+
+    Holds only guardian contact, scope, consent-text version, grant and withdrawal
+    times, and audit times. It holds no child name, health or camera data, and no
+    link to a child row (no child row may exist: PatientProfile is 18+).
+
+    Withdrawal blocks new writes only. It deletes nothing: retention is a legal
+    decision (rule E-G5 is off)."""
+    PENDING, WITHDRAWN = 'pending', 'withdrawn'
+    STATUS_CHOICES = [(PENDING, 'Pending'), (WITHDRAWN, 'Withdrawn')]
+    # E-G2: child tracking (camera, behaviour monitoring) is blocked, so it is no scope.
+    TRAINING_LOG = 'training_log'
+    SCOPE_CHOICES = [(TRAINING_LOG, 'Training log')]
+
+    guardian_contact = models.CharField(max_length=254)  # phone digits or email
+    scope = models.CharField(max_length=20, choices=SCOPE_CHOICES)
+    version = models.CharField(max_length=20)  # consent text version shown
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=PENDING)
+    granted_at = models.DateTimeField()  # when the guardian said yes (identity unverified)
+    withdrawn_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+
+    def save(self, *args, **kwargs):
+        if self.status not in dict(self.STATUS_CHOICES):
+            raise ValidationError('Guardian consent is pending or withdrawn only (E-G4 off).')
+        if self.pk:
+            old = type(self).objects.filter(pk=self.pk).values_list('status', flat=True).first()
+            if old == self.WITHDRAWN and self.status != self.WITHDRAWN:
+                raise ValidationError('A withdrawn consent cannot be reopened.')
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"consent {self.pk} {self.scope} {self.status}"
+
+
+class GuardianNoticeRoute(models.Model):
+    """Build step 2: where a guardian notice would go (E-O9 needs a stored route).
+    Address only: it sets no timing and no channel, and nothing sends to it
+    (E-G3 is off). Written only by strength_app/rtp/guardian.py, and refused
+    once its consent is withdrawn."""
+    consent = models.ForeignKey(GuardianConsent, on_delete=models.PROTECT,
+                                related_name='notice_routes')
+    contact = models.CharField(max_length=254)  # phone digits or email
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at', 'id']
+
+    def __str__(self):
+        return f"route {self.pk} for consent {self.consent_id}"

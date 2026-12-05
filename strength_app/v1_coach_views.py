@@ -640,18 +640,24 @@ def coach_add_athlete(request):
 
         valid_phases = {key for key, _ in SEASON_PHASE_CHOICES}
 
+        try:
+            age = int(age_str) if age_str else 22
+        except ValueError:
+            age = 22
+        if age > 100:  # DA-P4: V1 is 18+ (Appendix B)
+            age = 22
+
         if not name:
             error = 'Athlete name is required.'
         elif season_phase not in valid_phases:
             error = 'Invalid season phase.'
+        elif age < 18:
+            # Build step 2: an under-18 age is refused, no longer saved as 22.
+            # The guardian consent gate behind it fails closed (E-G4 off).
+            from .rtp import guardian
+            guardian.child_write_allowed(where='coach_add_athlete')
+            error = 'Athletes must be 18 or older.'
         else:
-            try:
-                age = int(age_str) if age_str else 22
-            except ValueError:
-                age = 22
-            if age < 18 or age > 100:  # DA-P4: V1 is 18+ (Appendix B)
-                age = 22
-
             phone = _generate_athlete_phone()
             if phone is None:
                 error = 'Could not generate a unique athlete phone — block 9100010000 exhausted.'

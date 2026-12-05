@@ -278,3 +278,21 @@ class ReferralRecordAdmin(_ReadOnlyAdmin):
     list_display = ['created_at', 'patient', 'doctor', 'rule_id', 'urgency', 'state']
     list_filter = ['rule_id', 'urgency', 'state']
     search_fields = ['patient__name', 'patient__patient_id', 'doctor__name']
+
+
+# --- Build step 2: guardian consent (pending / withdrawn only) -------------------
+from .rtp.models import GuardianConsent, GuardianNoticeRoute  # noqa: E402
+
+
+@admin.register(GuardianConsent)
+class GuardianConsentAdmin(_ReadOnlyAdmin):
+    """Written by strength_app/rtp/guardian.py only. Read-only here, so the admin
+    can never mark a consent verified (E-G4 off)."""
+    list_display = ['created_at', 'scope', 'version', 'status', 'granted_at', 'withdrawn_at']
+    list_filter = ['status', 'scope']
+
+
+@admin.register(GuardianNoticeRoute)
+class GuardianNoticeRouteAdmin(_ReadOnlyAdmin):
+    """Written by strength_app/rtp/guardian.py only."""
+    list_display = ['created_at', 'consent']

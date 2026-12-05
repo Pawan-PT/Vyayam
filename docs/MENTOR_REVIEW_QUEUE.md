@@ -109,3 +109,12 @@ therapist page shows them yet. Review before build step 6 shows any of them:
 | ReferralRecord.urgency | "Urgent", "Routine" |
 | ReferralRecord.state | "Open", "Seen", "Closed" |
 | Doctor role name | "doctor" (a registered medical practitioner; registration number required) |
+
+## Build step 2 - age refusal words (2026-12, patient and coach visible)
+
+New error words. Review before release:
+
+| Where | Words |
+|---|---|
+| Patient sign-up, blank or bad age | "Please enter your age in years." |
+| Coach Add athlete, age under 18 | "Athletes must be 18 or older." |

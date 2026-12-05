@@ -451,13 +451,22 @@ def onboarding_identity(request):
                 'step': 2, 'total': _total_steps(patient if 'patient' in locals() else None),
             })
 
-        # Age validation
+        # Age validation. Build step 2: a blank or bad age is refused, never
+        # read as a default (it used to become 25: fail-open).
         try:
-            from .validation import safe_int
-            age = safe_int(request.POST.get('age'), 25, 1, 120)  # DA-P4: junk-proof
-            if age < 18 or age > 120:
-                raise ValueError
+            age = int((request.POST.get('age') or '').strip())
         except (ValueError, TypeError):
+            age = None
+        if age is None or age < 1 or age > 120:
+            messages.error(request, 'Please enter your age in years.')
+            return render(request, 'strength_app/onboarding_identity.html', {
+                'step': 2, 'total': _total_steps(patient if 'patient' in locals() else None),
+            })
+        if age < 18:
+            # 18+ wall (V1 is 18+). Behind it the guardian consent gate fails
+            # closed: no consent can be valid while E-G4 is off.
+            from .rtp import guardian
+            guardian.child_write_allowed(where='onboarding_identity')
             messages.error(request, 'You must be 18 or older to use VYAYAM.')
             return render(request, 'strength_app/onboarding_identity.html', {
                 'step': 2, 'total': _total_steps(patient if 'patient' in locals() else None),
