@@ -330,6 +330,17 @@ class GuardianConsent(models.Model):
 
     class Meta:
         ordering = ['-created_at', '-id']
+        # Fix 1 (review F4): closed in the database too, so queryset update(),
+        # bulk_create() and bulk_update() cannot store verified / valid / granted,
+        # and a withdrawn row cannot go back to pending while withdrawn_at is set.
+        constraints = [
+            models.CheckConstraint(check=models.Q(status__in=['pending', 'withdrawn']),
+                                   name='guardian_consent_status_closed'),
+            models.CheckConstraint(
+                check=(models.Q(status='pending', withdrawn_at__isnull=True)
+                       | models.Q(status='withdrawn', withdrawn_at__isnull=False)),
+                name='guardian_consent_withdrawn_at_matches'),
+        ]
 
     def save(self, *args, **kwargs):
         if self.status not in dict(self.STATUS_CHOICES):
