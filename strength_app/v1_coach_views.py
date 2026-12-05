@@ -91,13 +91,14 @@ def _calc_adherence(patient):
 
 
 def _athlete_status(patient, last_session, last_feedback, football, link):
+    from django.utils import timezone
     days_since = 999
     if last_session:
         try:
-            sess_date = last_session.session_date.date()
+            sess_date = timezone.localtime(last_session.session_date).date()
         except AttributeError:
             sess_date = last_session.session_date
-        days_since = (date.today() - sess_date).days
+        days_since = (timezone.localdate() - sess_date).days
 
     traffic = last_feedback.traffic_light if last_feedback else 'green'
 

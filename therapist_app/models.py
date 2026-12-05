@@ -130,7 +130,7 @@ class TherapistPatientLink(models.Model):
         if not self.program_start:
             return 0
         from django.utils import timezone
-        days = (timezone.now().date() - self.program_start).days
+        days = (timezone.localdate() - self.program_start).days
         return max(1, (days // 7) + 1)
 
 

@@ -100,7 +100,7 @@ def _metrics_from_rows(has_profile, sessions, pain_events, today,
         compliance_pct = int(round((completed / prescribed) * 100)) if prescribed else 0
 
         for s in sessions:
-            day_offset = (today - s.session_date.date()).days
+            day_offset = (today - timezone.localtime(s.session_date).date()).days
             if 0 <= day_offset < 7 and s.total_exercises_completed > 0:
                 sparkline_7d[6 - day_offset] = 1
 
@@ -138,7 +138,7 @@ def _metrics_from_rows(has_profile, sessions, pain_events, today,
 def _compute_link_metrics(link):
     """Single-link metrics (patient_detail). List pages use
     _bulk_link_metrics — keep the row filters in lockstep."""
-    today = timezone.now().date()
+    today = timezone.localdate()
     days_window = 14
 
     try:
@@ -169,7 +169,7 @@ def _bulk_link_metrics(links):
     """B-N1/B-N2 (2026-07 exam): metrics for every card in 3 flat queries
     (profiles, sessions, pain events) instead of ~4 per link. Returns
     {link.id: metrics}."""
-    today = timezone.now().date()
+    today = timezone.localdate()
     days_window = 14
 
     from strength_app.models import PainEvent, PatientProfile, WorkoutSession
@@ -268,7 +268,7 @@ def _build_progress_charts(link):
        2. Compliance — distinct days completed vs window size for 3 periods
        3. Difficulty distribution — counts across SessionLogItem.difficulty
     """
-    today = timezone.now().date()
+    today = timezone.localdate()
     window_days = 14
     window_start = today - timedelta(days=window_days - 1)
 
@@ -283,7 +283,7 @@ def _build_progress_charts(link):
     for log in logs_14d:
         if log.overall_pain is None:
             continue
-        d = log.started_at.date()
+        d = timezone.localtime(log.started_at).date()
         pain_by_day.setdefault(d, []).append(log.overall_pain)
 
     pain_labels = []
@@ -306,9 +306,10 @@ def _build_progress_charts(link):
 
     def _days_done(start, end):
         return len({
-            l.started_at.date()
+            timezone.localtime(l.started_at).date()
             for l in logs_30d
-            if l.completed_at is not None and start <= l.started_at.date() <= end
+            if l.completed_at is not None
+            and start <= timezone.localtime(l.started_at).date() <= end
         })
 
     this_week = _days_done(today - timedelta(days=6), today)
@@ -698,7 +699,7 @@ def simulate_accept_invite(request, link_id):
     link.status = 'active'
     link.accepted_at = timezone.now()
     if not link.program_start:
-        link.program_start = timezone.now().date()
+        link.program_start = timezone.localdate()
     link.save()
 
     generated_password = secrets.token_urlsafe(6)[:8]
