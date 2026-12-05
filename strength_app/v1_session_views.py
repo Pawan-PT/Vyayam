@@ -892,6 +892,12 @@ def v1_cooldown(request):
     if err:
         return err
 
+    # Step 3a fix 2: no stored app plan is served, recorded or advanced
+    # for a back-lane user (no PeriodisationState change, no preview).
+    from .back_lane import back_lane
+    if back_lane(patient):
+        return redirect('v1_session_overview')
+
     session_data = request.session.get('v1_session', {})
     cooldown = session_data.get('cooldown', {})
     phases   = cooldown.get('phases', {})
@@ -990,6 +996,12 @@ def v1_post_session_feedback(request):
     patient, err = _require_patient(request)
     if err:
         return err
+
+    # Step 3a fix 2: no stored app plan is served, recorded or advanced
+    # for a back-lane user (no PeriodisationState change, no preview).
+    from .back_lane import back_lane
+    if back_lane(patient):
+        return redirect('v1_session_overview')
 
     session_data = request.session.get('v1_session', {})
 
@@ -1153,6 +1165,12 @@ def v1_session_complete(request):
     patient, err = _require_patient(request)
     if err:
         return err
+
+    # Step 3a fix 2: no stored app plan is served, recorded or advanced
+    # for a back-lane user (no PeriodisationState change, no preview).
+    from .back_lane import back_lane
+    if back_lane(patient):
+        return redirect('v1_session_overview')
 
     feedback_id  = request.session.get('v1_feedback_id')
     workout_id   = request.session.get('v1_workout_id')

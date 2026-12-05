@@ -356,6 +356,11 @@ def gate_testing(request: 'HttpRequest'):
         return redirect('patient_login')
 
     patient = get_object_or_404(PatientProfile, patient_id=patient_id)
+    # Step 3a fix 2: legacy camera tests and progression are app coaching.
+    from .back_lane import stop_response
+    stop = stop_response(request, patient)
+    if stop:
+        return stop
 
     if request.method == 'POST':
         families = _build_family_session_list()
@@ -396,6 +401,11 @@ def execute_gate_test(request: HttpRequest, family_index: int, level_index: int)
         return redirect('patient_login')
 
     patient = get_object_or_404(PatientProfile, patient_id=patient_id)
+    # Step 3a fix 2: legacy camera tests and progression are app coaching.
+    from .back_lane import stop_response
+    stop = stop_response(request, patient)
+    if stop:
+        return stop
     families = request.session.get('gate_families')
 
     if not families or family_index >= len(families):
@@ -464,6 +474,10 @@ def save_gate_test_result(request: HttpRequest):
             return JsonResponse({'success': False, 'error': 'Not authenticated'})
 
         patient = get_object_or_404(PatientProfile, patient_id=patient_id)
+        from .back_lane import stop_response
+        stop = stop_response(request, patient, as_json=True)
+        if stop:
+            return stop
         families = request.session.get('gate_families', [])
 
         family_index = int(data.get('family_index', 0))
@@ -687,6 +701,11 @@ def gate_test_results(request: HttpRequest):
         return redirect('patient_login')
 
     patient = get_object_or_404(PatientProfile, patient_id=patient_id)
+    # Step 3a fix 2: legacy camera tests and progression are app coaching.
+    from .back_lane import stop_response
+    stop = stop_response(request, patient)
+    if stop:
+        return stop
 
     # Read completed families from session
     families = request.session.get('gate_families', [])
@@ -915,6 +934,11 @@ def workout_complete(request: HttpRequest):
         return redirect('patient_login')
     
     patient = get_object_or_404(PatientProfile, patient_id=patient_id)
+    # Step 3a fix 2: legacy camera tests and progression are app coaching.
+    from .back_lane import stop_response
+    stop = stop_response(request, patient)
+    if stop:
+        return stop
     
     if request.method == 'POST':
         # Collect post-workout feedback
@@ -1316,11 +1340,14 @@ def stretch_protocol(request: HttpRequest):
 
     patient = get_object_or_404(PatientProfile, patient_id=patient_id)
 
+    # Step 3a fix 2: the 12-stretch routine is an app plan, so GET and POST
+    # both show the lane text to a back-lane user.
+    from .back_lane import stop_response
+    stop = stop_response(request, patient)
+    if stop:
+        return stop
+
     if request.method == 'POST':
-        from .back_lane import stop_response
-        stop = stop_response(request, patient)
-        if stop:
-            return stop
         request.session['stretch_results'] = []
         return redirect('stretch_execute', stretch_index=0)
 

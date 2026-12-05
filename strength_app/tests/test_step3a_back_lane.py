@@ -97,11 +97,22 @@ class EngineGate(LaneBase):
                     self.assertIsNone(get_alternative_for_excluded(p, '', pattern))
 
     def test_swap_never_runs_for_back_lane_user(self):
+        # Fix 2 (review F4): force every pattern to come back empty, so the
+        # ungated engine must reach the swap (v1_prescription_engine.py
+        # get_alternative_for_excluded). Prove that first, then prove the
+        # gate stops it.
         p = make_patient('NOSWAP', red_flags_json=['lower_back_disc'])
-        with mock.patch('strength_app.v1_prescription_engine.'
-                        'get_alternative_for_excluded') as swap:
-            generate_v1_session(p)
-        swap.assert_not_called()
+        eng = 'strength_app.v1_prescription_engine.'
+        with mock.patch(eng + '_select_exercises_for_pattern', return_value=[]), \
+                mock.patch(eng + 'get_alternative_for_excluded',
+                           return_value=None) as swap:
+            with mock.patch.object(bl, 'back_lane', return_value=None):
+                generate_v1_session(p)
+            self.assertTrue(swap.called, 'fixture never reaches the swap')
+            swap.reset_mock()
+            data = generate_v1_session(p)
+            swap.assert_not_called()
+        self.assert_no_plan(data, bl.THERAPIST)
 
     def test_medical_and_unknown_keys_get_doctor_text(self):
         for i, key in enumerate(MEDICAL_KEYS + ['made_up_key']):
@@ -385,7 +396,88 @@ class SingleExercisePaths(LaneBase):
         self.assertTemplateNotUsed(r, 'strength_app/v1_stopped.html')
 
 
-for _base in (EngineGate, TherapistPlan, Callers, RuleIds, SingleExercisePaths):
+class Fix2Paths(LaneBase):
+    """Fix 2 (step3a_review.md F1-F3 + doctor wording): stored-plan
+    readers, session complete, stretch routine, legacy camera tests."""
+
+    def _healthy_then_flag(self, pid, flag):
+        p = make_patient(pid)
+        login(self.client, p)
+        self.client.get(reverse('v1_session_overview'))
+        self.assertTrue(self.client.session['v1_session']['working_sets'])
+        r = self.client.get(reverse('v1_cooldown'))
+        self.assertEqual(r.status_code, 200)        # healthy: unchanged
+        p.red_flags_json = [flag]
+        p.save()
+        return p
+
+    def test_F1_cooldown_gated_after_flag(self):
+        self._healthy_then_flag('F1COOL', 'acl_grade_1_2')
+        r = self.client.get(reverse('v1_cooldown'))
+        self.assertRedirects(r, reverse('v1_session_overview'),
+                             fetch_redirect_response=False)
+
+    def test_F2_session_complete_no_state_change_no_preview(self):
+        from strength_app.models import PeriodisationState, WorkoutSession
+        p = self._healthy_then_flag('F2DONE', 'wrist_pain')
+        state = PeriodisationState.objects.get(patient=p)
+        before = (state.total_sessions_this_cycle, state.current_week,
+                  state.current_phase)
+        r = self.client.get(reverse('v1_session_complete'))
+        self.assertRedirects(r, reverse('v1_session_overview'),
+                             fetch_redirect_response=False)
+        r = self.client.post(reverse('v1_post_session_feedback'),
+                             {'perceived_difficulty': 'just_right'})
+        self.assertRedirects(r, reverse('v1_session_overview'),
+                             fetch_redirect_response=False)
+        state.refresh_from_db()
+        self.assertEqual((state.total_sessions_this_cycle, state.current_week,
+                          state.current_phase), before)
+        self.assertFalse(WorkoutSession.objects.filter(patient=p).exists())
+
+    def test_F3_stretch_routine_get_shows_lane_text(self):
+        p = make_patient('F3STR', red_flags_json=['ankle_sprain_acute'])
+        login(self.client, p)
+        r = self.client.get(reverse('stretch_protocol'))
+        self.assertTemplateUsed(r, 'strength_app/v1_stopped.html')
+        self.assertTemplateNotUsed(r, 'strength_app/stretch_protocol.html')
+        self.assertEqual(r.context['stop_reason'], bl.THERAPIST_REFERRAL_TEXT)
+        ok = make_patient('F3OK')
+        login(self.client, ok)
+        r = self.client.get(reverse('stretch_protocol'))
+        self.assertTemplateUsed(r, 'strength_app/stretch_protocol.html')
+
+    def test_legacy_gate_tests_and_workout_complete_gated(self):
+        p = make_patient('F2LEG', red_flags_json=['hernia'])
+        login(self.client, p)
+        for url in (reverse('gate_testing'),
+                    reverse('execute_gate_test', args=[0, 0]),
+                    reverse('gate_test_results'),
+                    reverse('workout_complete')):
+            with self.subTest(url=url):
+                r = self.client.get(url)
+                self.assertTemplateUsed(r, 'strength_app/v1_stopped.html')
+                self.assertEqual(r.context['stop_reason'], bl.DOCTOR_TEXT)
+        r = self.client.post(reverse('save_gate_test_result'),
+                             data='{"family_index": 0}',
+                             content_type='application/json')
+        self.assertEqual(r.status_code, 403)
+
+    def test_doctor_lane_page_says_doctor_only(self):
+        p = make_patient('F5DOC', red_flags_json=['osteoporosis'])
+        login(self.client, p)
+        r = self.client.get(reverse('v1_session_overview'))
+        self.assertContains(r, 'Please speak with your doctor.')
+        self.assertNotContains(r, 'physiotherapist or GP')
+        t = make_patient('F5THR', red_flags_json=['wrist_pain'])
+        login(self.client, t)
+        r = self.client.get(reverse('v1_session_overview'))
+        self.assertContains(r, 'physiotherapist or GP')
+        self.assertNotContains(r, 'Please speak with your doctor.')
+
+
+for _base in (EngineGate, TherapistPlan, Callers, RuleIds, SingleExercisePaths,
+              Fix2Paths):
     for _flag in (False, True):
         _name = '%sRtp%s' % (_base.__name__, 'On' if _flag else 'Off')
         globals()[_name] = override_settings(RTP_ENABLED=_flag)(

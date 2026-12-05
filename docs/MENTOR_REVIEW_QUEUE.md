@@ -147,3 +147,5 @@ Fix 1 adds no new words. The library exercise page, the pre-match stretch
 pages, the onboarding camera test page and the result-save calls now show the
 same three lane texts above (pages) or return them as the refusal message
 (save calls) for a back-lane user.
+
+Fix 2: v1_stopped.html footer for the doctor lane now reads "Please speak with your doctor." (was "Please speak with your physiotherapist or GP. Once cleared, you can resume your programme from the dashboard.", which the therapist lane and other stops keep). The pre-match stretch overview, cooldown, session-complete, post-session feedback and legacy gate-test pages show the same lane texts or send the user to the session page.
