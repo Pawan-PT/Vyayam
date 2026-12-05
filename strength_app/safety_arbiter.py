@@ -28,7 +28,7 @@ docs/MENTOR_REVIEW_QUEUE.md.
 import logging
 
 from . import back_lane as _bl
-from .youth import YOUTH_BLOCK_TEXT, youth_block
+from .youth import YOUTH_BLOCK_TEXT, YOUTH_REFERRAL_TEXT, youth_block
 
 logger = logging.getLogger(__name__)
 
@@ -98,7 +98,12 @@ def _decide(patient):
         return _decision(RED, 'doctor_lane', lane['text'], lane)
     youth = youth_block(patient)
     if youth:
-        return _decision(RED, 'youth_' + youth, YOUTH_BLOCK_TEXT)
+        text = YOUTH_BLOCK_TEXT
+        # Fix 3 (A s1_21): a self-reported injury key also gets the referral
+        # line. Shown only; nothing is stored.
+        if any(_bl.FLAG_LANES.get(k) == _bl.THERAPIST for k in _bl._flags(patient)):
+            text = text + ' ' + YOUTH_REFERRAL_TEXT
+        return _decision(RED, 'youth_' + youth, text)
 
     try:
         held = _held(patient)

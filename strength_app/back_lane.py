@@ -141,15 +141,22 @@ BODY_AREAS = {
 }
 
 
-def handoff_message(keys):
+def handoff_message(keys, held=False):
     """Therapist-facing text. A s5_25: the app names no diagnosis and no
     tissue when it sends a user to a clinician, so the text gives only a
-    body area (BODY_AREAS), never an onboarding label, key or grade."""
+    body area (BODY_AREAS), never an onboarding label, key or grade.
+    held=True (step 5 fix 1, arbiter lane hold): the published plan will not
+    run yet; the hold reason is not named."""
     areas = []
     for k in keys:
         area = BODY_AREAS.get(k, 'a body area')
         if area not in areas:
             areas.append(area)
+    if held:
+        return (
+            'Patient reported pain or an injury in the app: %s. Their training '
+            'is paused by a hold. A plan you publish will not run until the '
+            'hold is cleared.' % ', '.join(areas))
     return (
         'Patient reported pain or an injury in the app: %s. The app has '
         'stopped its own plan for them. Only a plan you publish will run.'
@@ -168,7 +175,17 @@ def notify_therapist(patient):
     inviting therapist already knows).
     One open alert per link (DB constraint); a reviewed alert for the same
     report is not repeated.
+
+    Step 5 fix 1: the alert must be true for the safety arbiter's lane.
+    back -> the 3b text; hold (medical_hold or hold_read_error) -> the
+    paused-by-hold text; every red lane (age stop, doctor lane, absolute
+    stop, arbiter error, bad patient) -> no alert and no row of any kind
+    (E-G1: no child data before verifiable consent).
     """
+    from .safety_arbiter import decide, BACK, HOLD
+    decision = decide(patient)
+    if decision['lane'] not in (BACK, HOLD):
+        return None
     lane = back_lane(patient)
     if not lane or lane['lane'] != THERAPIST or patient.absolute_stop:
         return None
@@ -181,7 +198,7 @@ def notify_therapist(patient):
         return None
     from django.db import IntegrityError, transaction
     from therapist_app.models import Alert
-    msg = handoff_message(keys)
+    msg = handoff_message(keys, held=decision['lane'] == HOLD)
     mine = Alert.objects.filter(link=link, alert_type=HANDOFF_ALERT_TYPE)
     open_alert = mine.filter(is_reviewed=False).first()
     if open_alert:

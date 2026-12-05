@@ -1119,7 +1119,15 @@ def generate_report(request: HttpRequest):
         return redirect('patient_login')
     
     patient = get_object_or_404(PatientProfile, patient_id=patient_id)
-    
+
+    # Step 5 fix 2: the report saves programme advice ("complete a few
+    # sessions", continue_current_program). A user the arbiter stops (red,
+    # hold, back lane) gets the stop page and no ProgressReport row.
+    from .back_lane import stop_response
+    stop = stop_response(request, patient)
+    if stop:
+        return stop
+
     try:
         from .utils import generate_progress_report as gen_report
         # DA-C7: correct signature — was gen_report(patient.patient_id,

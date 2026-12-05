@@ -23,6 +23,13 @@ YOUTH_BLOCK_TEXT = (
     "a plan until your profile has one."
 )
 
+# Step 5 fix 1 (A s1_21): added by the safety arbiter after YOUTH_BLOCK_TEXT
+# only when the user self-reported an injury key. Shown only, nothing stored.
+YOUTH_REFERRAL_TEXT = (
+    "You told us about an injury or pain. Please see a registered "
+    "physiotherapist or doctor before you train."
+)
+
 
 def youth_block(patient):
     """None when the patient has a valid adult age. Otherwise a reason code:

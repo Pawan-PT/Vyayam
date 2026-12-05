@@ -27,7 +27,7 @@ from strength_app.rtp.models import AvailabilityStatus
 from strength_app.tests.test_step3a_back_lane import login, make_link, make_patient
 from strength_app.utils import generate_prescription
 from strength_app.v1_prescription_engine import generate_v1_session
-from strength_app.youth import YOUTH_BLOCK_TEXT
+from strength_app.youth import YOUTH_BLOCK_TEXT, YOUTH_REFERRAL_TEXT
 from therapist_app.models import Alert
 
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -98,7 +98,8 @@ class ArbiterBase:
         p = make_patient(_pid('R'), age=16, red_flags_json=[INJURY_KEY])
         d = sa.decide(p)
         self.assertEqual((d['lane'], d['reason'], d['text']),
-                         (sa.RED, 'youth_under_18', YOUTH_BLOCK_TEXT))
+                         (sa.RED, 'youth_under_18',
+                          YOUTH_BLOCK_TEXT + ' ' + YOUTH_REFERRAL_TEXT))
         self.assertIsNone(d['back_lane'])
 
     def test_hold_beats_back_no_therapist_plan(self):

@@ -321,7 +321,7 @@ class RuleIds(LaneBase):
         self.assertEqual(data['status'], 'stopped')
         self.assertEqual(data['working_sets'], [])
         self.assertEqual(data['safety_lane'], 'red')
-        self.assertEqual(data['stop_reason'], YOUTH_BLOCK_TEXT)
+        self.assertTrue(data['stop_reason'].startswith(YOUTH_BLOCK_TEXT))
 
     def test_A_s5_25_no_progression_no_tissue_named(self):
         p = make_patient('S525', red_flags_json=['rotator_cuff_partial'])

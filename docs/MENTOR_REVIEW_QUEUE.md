@@ -202,3 +202,17 @@ The absolute-stop text is unchanged (the user's own red-flag answers, or
 texts are the step 3a texts above. Pages guarded by stop_response (library,
 stretch, football tests, onboarding tests, saves) now also show the red and
 hold texts.
+
+## Build step 5 fix 1 - lane-true therapist alert and youth referral line (2026-12)
+
+The therapist alert now follows the safety arbiter's lane. Back lane keeps the
+step 3b alert. Hold lane gets the alert below. Any red lane (age stop, doctor
+lane, absolute stop, error) gets no alert. A stored under-18 user with a
+self-reported injury key sees the youth block plus the referral line below
+(A s1_21); nothing is stored. Body area only; no diagnosis, tissue or hold
+reason (A s5_25). Review before release:
+
+| Where | Words |
+|---|---|
+| Therapist alert, hold lane | "Patient reported pain or an injury in the app: <body area(s)>. Their training is paused by a hold. A plan you publish will not run until the hold is cleared." |
+| Youth block + injury key (stop_reason, after the youth text) | "You told us about an injury or pain. Please see a registered physiotherapist or doctor before you train." |
