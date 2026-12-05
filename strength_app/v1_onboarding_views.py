@@ -1258,6 +1258,16 @@ def onboarding_red_flags(request):
 
         _log_red_flag_change(patient, old_flags, red_flags, old_stop, new_stop)
 
+        # Step 3b (E-O4): a self-reported injury tells the treating
+        # therapist now, not only when the user next opens a session.
+        from .back_lane import notify_therapist
+        try:
+            notify_therapist(patient)
+        except Exception:
+            logging.getLogger(__name__).warning(
+                'back-lane handoff alert failed for %s', patient.patient_id,
+                exc_info=True)
+
         if patient.absolute_stop:
             return render(request, 'strength_app/onboarding_red_flags.html', {
                 'patient': patient,

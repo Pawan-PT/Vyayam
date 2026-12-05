@@ -1152,6 +1152,13 @@ def generate_v1_session(patient):
     from .back_lane import back_lane as _back_lane, stopped_session
     _lane = _back_lane(patient)
     if _lane:
+        # Step 3b (E-O4): tell the treating therapist (one open alert).
+        from .back_lane import notify_therapist
+        try:
+            notify_therapist(patient)
+        except Exception:
+            logging.getLogger(__name__).warning(
+                'back-lane handoff alert failed', exc_info=True)
         return stopped_session(patient, _lane)
 
     # ── 0a. RTP medical hold (S12): a held athlete gets no session ───────

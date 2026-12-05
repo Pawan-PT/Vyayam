@@ -453,6 +453,9 @@ class Alert(models.Model):
         ('red_flag', 'Red-flag change'),
         ('missed', 'Missed sessions'),
         ('other', 'Other'),
+        # Step 3b (E-O4): a linked user self-reported an injury; the app
+        # stopped its plan and only this therapist's published plan runs.
+        ('back_lane', 'Injury reported: therapist plan needed'),
     ]
 
     link = models.ForeignKey(TherapistPatientLink, on_delete=models.CASCADE,
@@ -466,6 +469,14 @@ class Alert(models.Model):
     class Meta:
         ordering = ['is_reviewed', '-created_at']
         indexes = [models.Index(fields=['link', 'is_reviewed'])]
+        constraints = [
+            # Step 3b: one open back-lane handoff per link.
+            models.UniqueConstraint(
+                fields=['link'],
+                condition=models.Q(alert_type='back_lane', is_reviewed=False),
+                name='one_open_back_lane_alert_per_link',
+            ),
+        ]
 
     def __str__(self):
         state = 'reviewed' if self.is_reviewed else 'NEW'
