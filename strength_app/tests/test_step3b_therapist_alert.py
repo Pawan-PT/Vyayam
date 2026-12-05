@@ -55,7 +55,7 @@ class Creation(AlertBase):
         post_flags(self.client, ['wrist_pain'])
         a = handoffs(link).get()
         self.assertFalse(a.is_reviewed)
-        self.assertIn('Wrist pain or injury', a.message)
+        self.assertIn('in the app: wrist.', a.message)
         self.assertIn('Only a plan you publish will run.', a.message)
         p.refresh_from_db()
         data = generate_v1_session(p)
@@ -93,7 +93,7 @@ class Creation(AlertBase):
         post_flags(self.client, ['wrist_pain', 'elbow_tendinopathy'])
         self.assertEqual(handoffs(link).count(), 2)
         new = handoffs(link).get(is_reviewed=False)
-        self.assertIn('Elbow', new.message)
+        self.assertIn('elbow, wrist', new.message)
 
     def test_open_alert_refreshed_when_report_changes(self):
         p, link, _ = linked('UPD')
@@ -101,7 +101,7 @@ class Creation(AlertBase):
         post_flags(self.client, ['wrist_pain'])
         post_flags(self.client, ['wrist_pain', 'acl_grade_1_2'])
         a = handoffs(link).get()
-        self.assertIn('ACL', a.message)
+        self.assertIn('knee, wrist', a.message)
 
     def test_unpublished_plan_still_alerts(self):
         p, link, _ = linked('UNPUB', ['knee_pain_patellofemoral'], published=False)
@@ -239,14 +239,50 @@ class RuleIds(AlertBase):
         self.assertEqual(handoffs(link).count(), 1)
 
     def test_A_s5_25_no_progression_app_names_no_diagnosis(self):
-        p, link, _ = linked('S525B', ['wrist_pain'])
-        self.assertEqual(generate_v1_session(p)['working_sets'], [])
-        app_text = handoffs(link).get().message.replace('Wrist pain or injury', '')
-        low = app_text.lower()
-        for word in ('acl', 'rotator', 'disc', 'hernia', 'tendin', 'impingement',
-                     'patellofemoral', 'osteoporosis', 'hypertension', 'sprain',
-                     'diagnos'):
-            self.assertNotIn(word, low)
+        # Fix 1 (review F1): every therapist key, no stripping. The alert
+        # text may hold a body area only: no onboarding label, raw key,
+        # tissue word or grade.
+        import re
+        from strength_app.v1_onboarding_views import RED_FLAG_OPTIONS
+        labels = [lbl.lower() for _, lbl in RED_FLAG_OPTIONS]
+        banned = ('acl', 'ligament', 'tendon', 'tendin', 'cuff', 'disc',
+                  'herniation', 'sprain', 'impingement', 'patellofemoral',
+                  'syndrome', 'tear', 'grade', 'strain', 'rotator', 'bulge',
+                  'golfer', 'tennis', 'diagnos')
+        keys = [k for k, v in bl.FLAG_LANES.items() if v == bl.THERAPIST]
+        self.assertEqual(set(keys), set(bl.BODY_AREAS))
+        for i, key in enumerate(keys):
+            with self.subTest(key=key):
+                p, link, _ = linked('S525%02d' % i, [key])
+                self.assertEqual(generate_v1_session(p)['working_sets'], [])
+                low = handoffs(link).get().message.lower()
+                self.assertIn(bl.BODY_AREAS[key], low)
+                self.assertNotIn(key, low)
+                for lbl in labels:
+                    self.assertNotIn(lbl, low)
+                for word in banned:
+                    self.assertIsNone(re.search(r'\b%s' % word, low), word)
+
+    def test_N1_archived_link_alerts_hidden_from_therapist(self):
+        # Review N1: inbox and mark-reviewed count only active links. This
+        # holds for every alert type, not only back_lane.
+        p, link, _ = linked('ARCH', ['wrist_pain'])
+        generate_v1_session(p)
+        pain = Alert.objects.create(link=link, alert_type='pain', message='p')
+        handoff = handoffs(link).get()
+        self.client.force_login(link.therapist.user)
+        r = self.client.get(reverse('therapist_alerts'))
+        self.assertContains(r, 'data-back-lane-alert="%d"' % handoff.id)
+        link.status = 'archived'
+        link.save(update_fields=['status'])
+        r = self.client.get(reverse('therapist_alerts'))
+        self.assertNotContains(r, 'data-back-lane-alert="%d"' % handoff.id)
+        self.assertEqual(list(r.context['alerts']), [])
+        for a in (handoff, pain):
+            r = self.client.post(reverse('therapist_alert_reviewed', args=[a.id]))
+            self.assertEqual(r.status_code, 404)
+            a.refresh_from_db()
+            self.assertFalse(a.is_reviewed)
 
 
 for _base in (Creation, NoAlert, Access, RuleIds):

@@ -135,15 +135,33 @@ def stopped_session(patient, lane):
 
 HANDOFF_ALERT_TYPE = 'back_lane'
 
+# Body area only, for every therapist-lane key (A s5_25: no diagnosis, no
+# tissue). A test checks this covers every THERAPIST key in FLAG_LANES.
+BODY_AREAS = {
+    'acl_grade_1_2': 'knee',
+    'knee_pain_patellofemoral': 'knee',
+    'lower_back_disc': 'lower back',
+    'shoulder_impingement': 'shoulder',
+    'rotator_cuff_partial': 'shoulder',
+    'ankle_sprain_acute': 'ankle',
+    'wrist_pain': 'wrist',
+    'elbow_tendinopathy': 'elbow',
+}
+
 
 def handoff_message(keys):
-    """Therapist-facing text: what the user self-reported, no app diagnosis."""
-    from .v1_onboarding_views import RED_FLAG_OPTIONS
-    labels = dict(RED_FLAG_OPTIONS)
-    reported = '; '.join(labels.get(k, k) for k in keys)
+    """Therapist-facing text. A s5_25: the app names no diagnosis and no
+    tissue when it sends a user to a clinician, so the text gives only a
+    body area (BODY_AREAS), never an onboarding label, key or grade."""
+    areas = []
+    for k in keys:
+        area = BODY_AREAS.get(k, 'a body area')
+        if area not in areas:
+            areas.append(area)
     return (
-        'Patient self-reported in the app: %s. The app has stopped its own '
-        'plan for them. Only a plan you publish will run.' % reported)
+        'Patient reported pain or an injury in the app: %s. The app has '
+        'stopped its own plan for them. Only a plan you publish will run.'
+        % ', '.join(areas))
 
 
 def notify_therapist(patient):

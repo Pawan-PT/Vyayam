@@ -156,16 +156,13 @@ Fix 3 adds no new words. The football test battery, onboarding strength tests, a
 
 A linked user who self-reports an injury key gets no app plan (step 3a). Their
 treating therapist (latest active link) gets one alert in the therapist Alerts
-inbox. The message quotes the user's own onboarding answer; it adds no app
-diagnosis. Review before release:
+inbox. Fix 1 (A s5_25): the alert names a body area only. It quotes no
+onboarding answer and names no diagnosis, tissue or grade. Review before
+release:
 
 | Where | Words |
 |---|---|
 | Alert type label | "Injury reported: therapist plan needed" |
-| Alert message | "Patient self-reported in the app: <their onboarding answer(s)>. The app has stopped its own plan for them. Only a plan you publish will run." |
+| Alert message | "Patient reported pain or an injury in the app: <body area(s)>. The app has stopped its own plan for them. Only a plan you publish will run." |
+| Body areas (fixed map, every therapist key) | "knee", "lower back", "shoulder", "ankle", "wrist", "elbow" |
 | Alerts inbox link | "Open Program Builder to publish their plan" |
-
-The quoted answers are the existing onboarding option labels (RED_FLAG_OPTIONS),
-which already name conditions such as ACL or rotator cuff. They are the
-user's own words to the therapist, not app copy to the patient; the mentor may
-prefer body-area wording.

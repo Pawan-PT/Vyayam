@@ -402,7 +402,8 @@ def alerts_inbox(request):
     from .models import Alert
     alerts = (
         Alert.objects
-        .filter(link__therapist=therapist)
+        # Step 3b fix 1 (review N1): only active links, for every alert type.
+        .filter(link__therapist=therapist, link__status='active')
         .select_related('link')[:200]
     )
     return render(request, 'therapist_app/alerts_inbox.html', {
@@ -452,7 +453,8 @@ def session_report_pdf(request, link_id, report_id):
 def alert_mark_reviewed(request, alert_id):
     from .models import Alert
     alert = Alert.objects.filter(
-        pk=alert_id, link__therapist=request.user.therapist
+        pk=alert_id, link__therapist=request.user.therapist,
+        link__status='active',   # step 3b fix 1 (review N1)
     ).first()
     if alert is None:
         raise Http404
