@@ -828,8 +828,9 @@ def get_return_session_adjustments(patient):
         return {'adjustment': 'none', 'message': ''}
 
     try:
-        last_date = last.session_date.date() if hasattr(last.session_date, 'date') else last.session_date
-        days_since = (date.today() - last_date).days
+        from django.utils import timezone
+        last_date = timezone.localtime(last.session_date).date() if hasattr(last.session_date, 'date') else last.session_date
+        days_since = (timezone.localdate() - last_date).days
     except Exception:
         return {'adjustment': 'none', 'message': ''}
 
