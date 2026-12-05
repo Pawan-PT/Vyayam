@@ -714,6 +714,12 @@ def v1_save_exercise_result(request):
     if request.method != 'POST':
         return JsonResponse({'error': 'POST required'}, status=405)
 
+    # Step 3a fix 1: no exercise result is tracked for a back-lane user.
+    from .back_lane import stop_response
+    stop = stop_response(request, patient, as_json=True)
+    if stop:
+        return stop
+
     if request.body:
         try:
             data = json.loads(request.body)

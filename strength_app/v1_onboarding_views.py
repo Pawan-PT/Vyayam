@@ -634,6 +634,13 @@ def onboarding_strength_test_execute(request, test_index):
     if err:
         return err
 
+    # Step 3a fix 1: no camera test exercise for a back-lane user (e.g. a
+    # reassessment after an injury flag was saved).
+    from .back_lane import stop_response
+    stop = stop_response(request, patient)
+    if stop:
+        return stop
+
     if test_index >= len(V1_STRENGTH_TESTS):
         return redirect('onboarding_asymmetry')
 
@@ -781,6 +788,13 @@ def onboarding_strength_test_execute(request, test_index):
 def onboarding_save_test_result(request):
     if request.method != 'POST':
         return JsonResponse({'error': 'POST required'}, status=405)
+
+    from .back_lane import stop_response
+    _pid = request.session.get('patient_id')
+    _p = PatientProfile.objects.filter(patient_id=_pid).first() if _pid else None
+    stop = stop_response(request, _p, as_json=True) if _p else None
+    if stop:
+        return stop
 
     try:
         data = json.loads(request.body)

@@ -99,6 +99,22 @@ def back_lane(patient):
     return None
 
 
+def stop_response(request, patient, as_json=False):
+    """None for a healthy user. Otherwise the page (or JSON refusal) that
+    replaces a single app exercise: library, stretch, test or save."""
+    lane = back_lane(patient)
+    if not lane:
+        return None
+    if as_json:
+        from django.http import JsonResponse
+        return JsonResponse({'success': False, 'error': lane['text'],
+                             'back_lane': lane['lane']}, status=403)
+    from django.shortcuts import render
+    return render(request, 'strength_app/v1_stopped.html', {
+        'patient': patient, 'stop_reason': lane['text'], 'back_lane': lane,
+    })
+
+
 def stopped_session(patient, lane):
     """The session dict every v1 caller gets for a back-lane user: no
     exercises, the lane text as stop_reason."""

@@ -318,7 +318,74 @@ class RuleIds(LaneBase):
                 self.assertNotIn(word, low)
 
 
-for _base in (EngineGate, TherapistPlan, Callers, RuleIds):
+class SingleExercisePaths(LaneBase):
+    """Fix 1: library exercise, stretch protocol, camera tests and result
+    saves are app coaching too, so back_lane() stops them."""
+
+    def _ex_id(self):
+        from strength_app.exercise_system.exercise_registry_v2 import EXERCISE_METADATA
+        return next(iter(EXERCISE_METADATA))
+
+    def _gets(self):
+        return [reverse('exercise_execute', args=[self._ex_id()]),
+                reverse('stretch_execute', args=[0]),
+                reverse('stretch_complete'),
+                reverse('onboarding_strength_test_execute', args=[0])]
+
+    def _posts(self):
+        return [reverse('v1_save_exercise_result'),
+                reverse('save_stretch_result'),
+                reverse('onboarding_save_test_result'),
+                reverse('save_exercise_results')]
+
+    def _check_blocked(self, p, text, lane):
+        login(self.client, p)
+        for url in self._gets():
+            with self.subTest(url=url):
+                r = self.client.get(url)
+                self.assertEqual(r.status_code, 200)
+                self.assertTemplateUsed(r, 'strength_app/v1_stopped.html')
+                self.assertTemplateNotUsed(r, 'strength_app/v1_exercise_execute.html')
+                self.assertEqual(r.context['stop_reason'], text)
+        r = self.client.post(reverse('stretch_protocol'))
+        self.assertTemplateUsed(r, 'strength_app/v1_stopped.html')
+        self.assertNotIn('stretch_results', self.client.session)
+        for url in self._posts():
+            with self.subTest(url=url):
+                r = self.client.post(url, data='{"exercise_index": 0}',
+                                     content_type='application/json')
+                self.assertEqual(r.status_code, 403)
+                self.assertEqual(r.json()['back_lane'], lane)
+        self.assertNotIn('exercise_results', self.client.session)
+        self.assertNotIn('v1_exercise_results', self.client.session)
+
+    def test_therapist_lane_blocked(self):
+        p = make_patient('LIBTH', red_flags_json=['wrist_pain'])
+        self._check_blocked(p, bl.THERAPIST_REFERRAL_TEXT, bl.THERAPIST)
+
+    def test_doctor_lane_blocked(self):
+        p = make_patient('LIBDR', red_flags_json=['hypertension'])
+        self._check_blocked(p, bl.DOCTOR_TEXT, bl.DOCTOR)
+
+    def test_healthy_user_unchanged(self):
+        p = make_patient('LIBOK')
+        login(self.client, p)
+        r = self.client.get(reverse('exercise_execute', args=[self._ex_id()]))
+        self.assertEqual(r.status_code, 200)
+        self.assertTemplateUsed(r, 'strength_app/v1_exercise_execute.html')
+        self.assertTrue(r.context['library_mode'])
+        r = self.client.get(reverse('stretch_execute', args=[0]))
+        self.assertTemplateUsed(r, 'strength_app/stretch_execute.html')
+        r = self.client.post(reverse('save_stretch_result'),
+                             data='{"stretch_index": 0, "completed": true}',
+                             content_type='application/json')
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()['success'])
+        r = self.client.get(reverse('onboarding_strength_test_execute', args=[0]))
+        self.assertTemplateNotUsed(r, 'strength_app/v1_stopped.html')
+
+
+for _base in (EngineGate, TherapistPlan, Callers, RuleIds, SingleExercisePaths):
     for _flag in (False, True):
         _name = '%sRtp%s' % (_base.__name__, 'On' if _flag else 'Off')
         globals()[_name] = override_settings(RTP_ENABLED=_flag)(

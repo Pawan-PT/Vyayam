@@ -142,3 +142,8 @@ before release:
 The old swap note in v1_prescription_engine.py ("... swapped to a safer
 alternative based on your screening.") can no longer show: a user with any
 red-flag key never reaches it, and a user with none gets no swap.
+
+Fix 1 adds no new words. The library exercise page, the pre-match stretch
+pages, the onboarding camera test page and the result-save calls now show the
+same three lane texts above (pages) or return them as the refusal message
+(save calls) for a back-lane user.
