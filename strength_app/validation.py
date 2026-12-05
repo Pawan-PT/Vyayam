@@ -23,6 +23,26 @@ def safe_int(value, default, lo, hi):
     return max(lo, min(hi, v))
 
 
+ADULT_AGE = 18
+
+
+def parse_age(value, hi):
+    """Build step 2: the one age check for every path that saves an age.
+
+    Returns (age, None), (None, 'bad') for blank, not a whole number or outside
+    1..hi, or (None, 'minor') for 1-17. Never clamps and never returns a default:
+    a refused age must save nothing."""
+    try:
+        age = int(str('' if value is None else value).strip())
+    except ValueError:
+        return None, 'bad'
+    if age < 1 or age > hi:
+        return None, 'bad'
+    if age < ADULT_AGE:
+        return None, 'minor'
+    return age, None
+
+
 def safe_float(value, default, lo, hi):
     """Parse float with clamping; junk/NaN/inf → default."""
     try:

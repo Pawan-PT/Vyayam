@@ -220,7 +220,7 @@ class CoachViewTests(TestCase):
         self.client.force_login(self.coach_user)
         response = self.client.post(
             reverse("coach_add_athlete"),
-            data={"name": "New Test Athlete", "season_phase": "in_season"},
+            data={"name": "New Test Athlete", "season_phase": "in_season", "age": "22"},
         )
         self.assertEqual(response.status_code, 200)
         new_patient = PatientProfile.objects.get(name="New Test Athlete")

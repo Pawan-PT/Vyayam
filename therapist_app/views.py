@@ -623,6 +623,21 @@ def settings_page(request):
 # Invite flow (dev-mode: inline form + simulated accept)
 # ---------------------------------------------------------------------------
 
+def _check_age(request, value, where):
+    """Build step 2: the shared 18+ age check (strength_app.validation.parse_age).
+    Returns (age, None) or (None, reason) after flashing a message. Never a
+    default. Under 18 also asks the guardian consent gate, which fails closed."""
+    from strength_app.validation import parse_age
+    age, err = parse_age(value, 100)
+    if err == 'minor':
+        from strength_app.rtp import guardian
+        guardian.child_write_allowed(where=where)
+        flash.error(request, "Patients must be 18 or older.")
+    elif err:
+        flash.error(request, "Please enter the patient's age in years (18-100).")
+    return age, err
+
+
 @therapist_required
 @require_POST
 def invite_patient(request):
@@ -648,6 +663,11 @@ def invite_patient(request):
         flash.error(request, f"Seat limit reached ({therapist.seat_limit}).")
         return redirect('therapist_dashboard')
 
+    # Build step 2: refuse before anything is saved (no User, no link).
+    age, age_err = _check_age(request, age_raw, 'therapist_invite')
+    if age_err:
+        return redirect('therapist_dashboard')
+
     # Django username must be unique — use email when given, else phone-based key
     username = email if email else f'phone_{phone}@vyayam.local'
 
@@ -658,11 +678,6 @@ def invite_patient(request):
     if _created:
         user.set_unusable_password()
         user.save()
-
-    try:
-        age = int(age_raw) if age_raw else None
-    except ValueError:
-        age = None
 
     link, link_created = TherapistPatientLink.objects.get_or_create(
         therapist=therapist,
@@ -696,6 +711,17 @@ def simulate_accept_invite(request, link_id):
         flash.info(request, "That invite is already accepted.")
         return redirect('therapist_dashboard')
 
+    # Build step 2: no PatientProfile for a missing, bad or under-18 age
+    # (was `link.age or 30`, and get_or_create skips model validators).
+    from strength_app.validation import parse_age
+    age, age_err = parse_age(link.age, 100)
+    if age_err:
+        if age_err == 'minor':
+            from strength_app.rtp import guardian
+            guardian.child_write_allowed(where='therapist_accept')
+        flash.error(request, "Patient not activated: the invite needs an age of 18-100.")
+        return redirect('therapist_dashboard')
+
     link.status = 'active'
     link.accepted_at = timezone.now()
     if not link.program_start:
@@ -724,7 +750,7 @@ def simulate_accept_invite(request, link_id):
                 'phone': login_phone,
                 'password': make_password(generated_password),
                 'name': link.full_name or 'Patient',
-                'age': link.age or 30,
+                'age': age,
                 'goals': 'Rehabilitation and recovery',
                 'therapist_managed': True,
                 'gate_test_completed': True,
@@ -899,13 +925,11 @@ def save_onboarding(request, link_id):
 
     full_name = request.POST.get('full_name', '').strip() or link.full_name
 
-    age_raw = request.POST.get('age', '').strip()
-    age = None
-    if age_raw:
-        try:
-            age = max(13, min(100, int(age_raw)))
-        except ValueError:
-            age = None
+    # Build step 2: refuse a blank, bad, under-18 or over-100 age before any
+    # save (was clamped to 13-100, so an adult could be edited down to 13).
+    age, age_err = _check_age(request, request.POST.get('age', ''), 'therapist_save_onboarding')
+    if age_err:
+        return redirect(f"/therapist/patient/{link.id}/?tab=today")
 
     sex = request.POST.get('sex', '').strip()
     height_raw = request.POST.get('height_cm', '').strip()

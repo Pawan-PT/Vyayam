@@ -453,16 +453,14 @@ def onboarding_identity(request):
 
         # Age validation. Build step 2: a blank or bad age is refused, never
         # read as a default (it used to become 25: fail-open).
-        try:
-            age = int((request.POST.get('age') or '').strip())
-        except (ValueError, TypeError):
-            age = None
-        if age is None or age < 1 or age > 120:
+        from .validation import parse_age
+        age, age_err = parse_age(request.POST.get('age'), 120)
+        if age_err == 'bad':
             messages.error(request, 'Please enter your age in years.')
             return render(request, 'strength_app/onboarding_identity.html', {
                 'step': 2, 'total': _total_steps(patient if 'patient' in locals() else None),
             })
-        if age < 18:
+        if age_err == 'minor':
             # 18+ wall (V1 is 18+). Behind it the guardian consent gate fails
             # closed: no consent can be valid while E-G4 is off.
             from .rtp import guardian

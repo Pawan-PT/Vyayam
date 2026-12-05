@@ -775,3 +775,8 @@ Laptop, any browser. Run locally with `DJANGO_SECRET_KEY=test-key DJANGO_DEBUG=T
 7. As a coach, open Add athlete, enter Age 17: the page says "Athletes must be 18 or older." and no athlete is made. Age 19 still makes the athlete.
 8. `/admin/` > "Guardian consents" and "Guardian notice routes" are listed with no Add button; rows are read-only.
 9. In `python manage.py shell`: `from strength_app.rtp import guardian`; `c = guardian.record_pending('9811122233', 'training_log', 'v1')` gives status `pending`. `guardian.child_write_allowed(c)` is False. `guardian.withdraw(c)` is True; then `guardian.add_notice_route(c, '9811122244')` is None and the consent row is still there.
+10. As a coach, Add athlete with Age cleared, then `abc`, then `150`: the page says "Please enter the athlete's age in years (18-100)." and no athlete is made (before fix 1 each was saved as 22). Age 18 and 100 still make the athlete.
+11. Therapist console (`/therapist/`), Invite with Age empty, then `17`, then `150`: the dashboard says "Please enter the patient's age in years (18-100)." (or "Patients must be 18 or older." for 17) and no patient card appears. Age 30 makes the card.
+12. On a pending invite card with no age (an old row; make one in admin or the shell), click "Simulate accept": the dashboard says "Patient not activated: the invite needs an age of 18-100." and the card stays pending. An invite at 30 activates as before.
+13. Open an active patient > Onboarding, set Age to 13 (or clear it) and Save: the page says the age message and nothing on the form is saved (name and goals unchanged). Age 31 saves.
+14. In `python manage.py shell`: `GuardianConsent.objects.filter(pk=c.pk).update(status='verified')` raises IntegrityError (database check constraint).

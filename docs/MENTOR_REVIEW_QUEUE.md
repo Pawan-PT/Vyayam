@@ -118,3 +118,7 @@ New error words. Review before release:
 |---|---|
 | Patient sign-up, blank or bad age | "Please enter your age in years." |
 | Coach Add athlete, age under 18 | "Athletes must be 18 or older." |
+| Coach Add athlete, blank, bad or over-100 age (fix 1) | "Please enter the athlete's age in years (18-100)." |
+| Therapist invite or onboarding edit, blank, bad or over-100 age (fix 1) | "Please enter the patient's age in years (18-100)." |
+| Therapist invite or onboarding edit, age under 18 (fix 1) | "Patients must be 18 or older." |
+| Therapist Simulate accept, invite age missing or not 18-100 (fix 1) | "Patient not activated: the invite needs an age of 18-100." |

@@ -640,20 +640,19 @@ def coach_add_athlete(request):
 
         valid_phases = {key for key, _ in SEASON_PHASE_CHOICES}
 
-        try:
-            age = int(age_str) if age_str else 22
-        except ValueError:
-            age = 22
-        if age > 100:  # DA-P4: V1 is 18+ (Appendix B)
-            age = 22
+        # Build step 2: blank, bad, under-18 or over-100 ages are refused and
+        # never saved as a default (was 22). DA-P4: V1 is 18+ (Appendix B).
+        from .validation import parse_age
+        age, age_err = parse_age(age_str, 100)
 
         if not name:
             error = 'Athlete name is required.'
         elif season_phase not in valid_phases:
             error = 'Invalid season phase.'
-        elif age < 18:
-            # Build step 2: an under-18 age is refused, no longer saved as 22.
-            # The guardian consent gate behind it fails closed (E-G4 off).
+        elif age_err == 'bad':
+            error = "Please enter the athlete's age in years (18-100)."
+        elif age_err == 'minor':
+            # The guardian consent gate behind the 18+ wall fails closed (E-G4 off).
             from .rtp import guardian
             guardian.child_write_allowed(where='coach_add_athlete')
             error = 'Athletes must be 18 or older.'
