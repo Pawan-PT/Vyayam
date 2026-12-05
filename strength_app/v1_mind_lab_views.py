@@ -38,7 +38,7 @@ def mind_lab_runner(request, game_id):
         return err
     if not GAME_ID_RE.match(game_id):
         return JsonResponse({'error': 'bad game_id'}, status=404)
-    last = GameSession.objects.filter(athlete=patient, game_id=game_id).first()
+    last = GameSession.objects.filter(athlete=patient, game_id=game_id).order_by('-started_at', '-id').first()
     config = {
         'game_id': game_id,
         'level': last.level if last else 1,
