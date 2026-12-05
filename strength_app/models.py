@@ -39,6 +39,31 @@ class PatientProfile(models.Model):
     # patients the self-serve flow would reject).
     age = models.IntegerField(validators=[MinValueValidator(18), MaxValueValidator(100)])
 
+    # Build step 4 (E02, E-O9 field gate): youth age band and growth stage.
+    # Storage only. Every band and stage edge is UNSIGNED (rules_E: band edges
+    # and the growth cut-off are UNRESOLVED -- HUMAN REVIEW). Nothing may infer
+    # them from age, height or maturity offset; nothing sets them today. No
+    # onboarding question asks them and admin shows them read-only. Planning
+    # never reads them: strength_app/youth.py youth_block() gates on age.
+    AGE_BAND_UNKNOWN = 'unknown'
+    AGE_BAND_CHOICES = [
+        (AGE_BAND_UNKNOWN, 'Unknown'),
+        ('y1', 'Y1 (unsigned)'),
+        ('y2', 'Y2 (unsigned)'),
+        ('y3', 'Y3 (unsigned)'),
+    ]
+    age_band = models.CharField(max_length=10, choices=AGE_BAND_CHOICES,
+                                default=AGE_BAND_UNKNOWN)
+    GROWTH_STAGE_UNKNOWN = 'unknown'
+    GROWTH_STAGE_CHOICES = [
+        (GROWTH_STAGE_UNKNOWN, 'Unknown'),
+        ('pre_phv', 'Pre-PHV (unsigned)'),
+        ('circa_phv', 'Circa-PHV (unsigned)'),
+        ('post_phv', 'Post-PHV (unsigned)'),
+    ]
+    growth_stage = models.CharField(max_length=10, choices=GROWTH_STAGE_CHOICES,
+                                    default=GROWTH_STAGE_UNKNOWN)
+
     # Biological Context
     BIOLOGICAL_SEX_CHOICES = [
         ('male', 'Male'),
@@ -1561,4 +1586,5 @@ from .rtp.models import (  # noqa: E402,F401
     RehabPathway, RehabStage, InjuryEpisode,
     ClearanceRecord, Checkpoint, CheckpointMeasure, Notification,
     DoctorProfile, ReferralRecord, GuardianConsent, GuardianNoticeRoute,
+    YouthHeightRecord,
 )

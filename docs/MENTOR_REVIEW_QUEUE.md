@@ -166,3 +166,18 @@ release:
 | Alert message | "Patient reported pain or an injury in the app: <body area(s)>. The app has stopped its own plan for them. Only a plan you publish will run." |
 | Body areas (fixed map, every therapist key) | "knee", "lower back", "shoulder", "ankle", "wrist", "elbow" |
 | Alerts inbox link | "Open Program Builder to publish their plan" |
+
+## Build step 4 - youth field labels and youth-block words (2026-12, admin and stop page)
+
+No under-18 user can sign up yet (18-100 only; guardian consent can never be
+valid while E-G4 is off). Adults see no youth question. The field labels below
+show only in the admin (read-only). The youth-block text shows only if a stored
+age is missing or outside 18-100. It stops training and names no doctor.
+Review before release:
+
+| Where | Words |
+|---|---|
+| Admin, PatientProfile.age_band | "Unknown", "Y1 (unsigned)", "Y2 (unsigned)", "Y3 (unsigned)" |
+| Admin, PatientProfile.growth_stage | "Unknown", "Pre-PHV (unsigned)", "Circa-PHV (unsigned)", "Post-PHV (unsigned)" |
+| Admin fieldset title | "Youth (unsigned, read-only)" |
+| Youth block (stop_reason, strength_app/youth.py) | "Your plan needs a valid adult age (18 to 100). The app will not make a plan until your profile has one." |

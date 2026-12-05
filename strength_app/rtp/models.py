@@ -370,3 +370,47 @@ class GuardianNoticeRoute(models.Model):
 
     def __str__(self):
         return f"route {self.pk} for consent {self.consent_id}"
+
+class _ChildWriteQuerySet(models.QuerySet):
+    """Bulk writes skip save(), so they skip the consent gate: refuse them."""
+    def bulk_create(self, *args, **kwargs):
+        raise ValidationError('Child data needs valid guardian consent (E-G4 off).')
+
+    def bulk_update(self, *args, **kwargs):
+        raise ValidationError('Child data needs valid guardian consent (E-G4 off).')
+
+    def update(self, **kwargs):
+        raise ValidationError('Child data needs valid guardian consent (E-G4 off).')
+
+
+class YouthHeightRecord(models.Model):
+    """Build step 4 (E02): one repeat height measurement for a youth athlete.
+
+    Kept apart from PatientProfile.height_cm. Every write goes through
+    rtp.guardian.child_write_allowed(), which is always False while E-G4 is off,
+    so no row can be stored today. Nothing reads these rows: no growth stage,
+    band, maturity offset or predicted adult height is worked out from them
+    (parent heights would be guardian data, and no formula is signed)."""
+    patient = models.ForeignKey('strength_app.PatientProfile', on_delete=models.CASCADE,
+                                related_name='youth_heights')
+    # No reverse accessor: GuardianConsent itself keeps no link to child data.
+    consent = models.ForeignKey(GuardianConsent, on_delete=models.PROTECT,
+                                related_name='+')
+    height_cm = models.FloatField()
+    measured_on = models.DateField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = _ChildWriteQuerySet.as_manager()
+
+    class Meta:
+        ordering = ['measured_on', 'id']
+
+    def save(self, *args, **kwargs):
+        from .guardian import child_write_allowed
+        consent = self.consent if self.consent_id else None
+        if not child_write_allowed(consent, where='youth_height'):
+            raise ValidationError('Child data needs valid guardian consent (E-G4 off).')
+        super().save(*args, **kwargs)  # unreachable while E-G4 is off
+
+    def __str__(self):
+        return f"height {self.pk} for {self.patient_id}"

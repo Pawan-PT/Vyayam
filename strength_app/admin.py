@@ -36,7 +36,8 @@ class PatientProfileAdmin(admin.ModelAdmin):
     list_display = ['patient_id', 'name', 'age', 'lifestyle', 'prescription_mode', 'current_week', 'status', 'created_at']
     list_filter = ['prescription_mode', 'lifestyle', 'status', 'goal_type']
     search_fields = ['patient_id', 'name', 'phone', 'email']
-    readonly_fields = ['patient_id', 'created_at']
+    # Build step 4: youth fields are read-only here (unsigned, E-G4 off).
+    readonly_fields = ['patient_id', 'created_at', 'age_band', 'growth_stage']
     
     fieldsets = (
         ('Basic Information', {
@@ -51,6 +52,9 @@ class PatientProfileAdmin(admin.ModelAdmin):
         }),
         ('Medical Information', {
             'fields': ('medical_conditions_json', 'contraindications_json')
+        }),
+        ('Youth (unsigned, read-only)', {
+            'fields': ('age_band', 'growth_stage')
         }),
         ('Program Details', {
             'fields': (
@@ -296,3 +300,13 @@ class GuardianConsentAdmin(_ReadOnlyAdmin):
 class GuardianNoticeRouteAdmin(_ReadOnlyAdmin):
     """Written by strength_app/rtp/guardian.py only."""
     list_display = ['created_at', 'consent']
+
+
+# --- Build step 4: youth repeat heights (no row can be stored while E-G4 is off) --
+from .rtp.models import YouthHeightRecord  # noqa: E402
+
+
+@admin.register(YouthHeightRecord)
+class YouthHeightRecordAdmin(_ReadOnlyAdmin):
+    """Written only through the guardian consent gate. Read-only here."""
+    list_display = ['measured_on', 'patient', 'height_cm', 'created_at']
