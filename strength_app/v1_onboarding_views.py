@@ -610,6 +610,13 @@ def onboarding_strength_test(request):
     if err:
         return err
 
+    # Step 3a fix 3 (route inventory): app strength tests and their results
+    # are app coaching; back lane stops them.
+    from .back_lane import stop_response
+    stop = stop_response(request, patient)
+    if stop:
+        return stop
+
     if request.method == 'POST':
         request.session['test_results'] = {}
         return redirect('onboarding_strength_test_execute', test_index=0)
@@ -876,6 +883,13 @@ def onboarding_asymmetry(request):
     patient, err = _require_patient(request)
     if err:
         return err
+
+    # Step 3a fix 3 (route inventory): app strength tests and their results
+    # are app coaching; back lane stops them.
+    from .back_lane import stop_response
+    stop = stop_response(request, patient)
+    if stop:
+        return stop
 
     test_results = request.session.get('test_results', {})
 
@@ -1416,6 +1430,20 @@ def onboarding_complete(request):
         return err
 
     profile = patient.strength_profiles.order_by('-assessed_at').first()
+
+    # Step 3a fix 3: a back-lane user gets the lane text, no starting plan
+    # and no PeriodisationState. Onboarding is still marked done so login
+    # does not loop back here. A later healthy start needs no row from
+    # here: generate_v1_session creates it (_get_or_create_periodisation).
+    from .back_lane import stop_response
+    stop = stop_response(request, patient)
+    if stop:
+        from django.utils import timezone as _tz
+        patient.gate_test_completed = True
+        patient.gate_test_completed_at = _tz.now()
+        patient.save(update_fields=['gate_test_completed', 'gate_test_completed_at'])
+        request.session['has_strength_profile'] = True
+        return stop
 
     # Create PeriodisationState using training age config
     training_cfg = TRAINING_AGE_CONFIG.get(patient.training_history, TRAINING_AGE_CONFIG['never'])

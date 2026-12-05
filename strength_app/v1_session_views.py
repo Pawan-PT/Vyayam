@@ -866,6 +866,11 @@ def v1_undo_last_result(request):
     if request.method != 'POST':
         return redirect('v1_dashboard')
 
+    # Step 3a fix 3: no app result is edited for a back-lane user.
+    from .back_lane import back_lane
+    if back_lane(patient):
+        return redirect('v1_session_overview')
+
     from django.urls import reverse
     results = list(request.session.get('v1_exercise_results', []))
     main_done = int(request.session.get('v1_main_done', 0) or 0)

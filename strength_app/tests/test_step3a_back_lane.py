@@ -476,8 +476,89 @@ class Fix2Paths(LaneBase):
         self.assertNotContains(r, 'Please speak with your doctor.')
 
 
+class Fix3Paths(LaneBase):
+    """Fix 3 (step3a_recheck.md N1, N2 + route inventory)."""
+
+    FB_GETS = (('football_assessment', []), ('football_assessment_execute', [0]),
+               ('football_assessment_results', []),
+               ('football_nordic_camera_test', []))
+
+    def _athlete(self, pid, flags=None):
+        return make_patient(pid, red_flags_json=flags or [],
+                            athlete_tier_eligible=True, athlete_tier_active=True,
+                            athlete_sport='football')
+
+    def test_N1_football_tests_gated(self):
+        for pid, flag, text, lane in (
+                ('N1TH', 'acl_grade_1_2', bl.THERAPIST_REFERRAL_TEXT, bl.THERAPIST),
+                ('N1DR', 'hypertension', bl.DOCTOR_TEXT, bl.DOCTOR)):
+            login(self.client, self._athlete(pid, [flag]))
+            for name, args in self.FB_GETS:
+                with self.subTest(pid=pid, view=name):
+                    r = self.client.get(reverse(name, args=args))
+                    self.assertTemplateUsed(r, 'strength_app/v1_stopped.html')
+                    self.assertEqual(r.context['stop_reason'], text)
+            r = self.client.post(reverse('football_save_test_result'),
+                                 data='{"test_index": 0, "raw_value": 1}',
+                                 content_type='application/json')
+            self.assertEqual(r.status_code, 403)
+            self.assertEqual(r.json()['back_lane'], lane)
+            self.assertNotIn('football_test_results', self.client.session)
+
+    def test_N1_healthy_athlete_unchanged(self):
+        login(self.client, self._athlete('N1OK'))
+        r = self.client.get(reverse('football_assessment'))
+        self.assertEqual(r.status_code, 200)
+        self.assertTemplateNotUsed(r, 'strength_app/v1_stopped.html')
+        r = self.client.get(reverse('football_nordic_camera_test'))
+        self.assertTemplateUsed(r, 'strength_app/football_nordic_camera_test.html')
+
+    def test_N2_onboarding_complete_lane_text_no_plan_no_state(self):
+        from strength_app.models import PeriodisationState
+        p = make_patient('N2TH', red_flags_json=['wrist_pain'])
+        login(self.client, p)
+        r = self.client.get(reverse('onboarding_complete'))
+        self.assertTemplateUsed(r, 'strength_app/v1_stopped.html')
+        self.assertNotContains(r, 'Your Starting Plan')
+        self.assertEqual(r.context['stop_reason'], bl.THERAPIST_REFERRAL_TEXT)
+        self.assertFalse(PeriodisationState.objects.filter(patient=p).exists())
+        p.refresh_from_db()
+        self.assertTrue(p.gate_test_completed)
+        d = make_patient('N2DR', red_flags_json=['hernia'])
+        login(self.client, d)
+        r = self.client.get(reverse('onboarding_complete'))
+        self.assertEqual(r.context['stop_reason'], bl.DOCTOR_TEXT)
+        self.assertFalse(PeriodisationState.objects.filter(patient=d).exists())
+
+    def test_N2_healthy_onboarding_complete_unchanged(self):
+        from strength_app.models import PeriodisationState
+        p = make_patient('N2OK')
+        login(self.client, p)
+        r = self.client.get(reverse('onboarding_complete'))
+        self.assertTemplateUsed(r, 'strength_app/onboarding_complete.html')
+        self.assertContains(r, 'Your Starting Plan')
+        self.assertTrue(PeriodisationState.objects.filter(patient=p).exists())
+
+    def test_inventory_onboarding_tests_and_undo_gated(self):
+        p = make_patient('INVT', red_flags_json=['elbow_tendinopathy'])
+        login(self.client, p)
+        for name in ('onboarding_strength_test', 'onboarding_asymmetry'):
+            with self.subTest(view=name):
+                r = self.client.get(reverse(name))
+                self.assertTemplateUsed(r, 'strength_app/v1_stopped.html')
+        s = self.client.session
+        s['v1_exercise_results'] = [{'exercise_index': 0}]
+        s['v1_main_done'] = 1
+        s.save()
+        r = self.client.post(reverse('v1_undo_last_result'))
+        self.assertRedirects(r, reverse('v1_session_overview'),
+                             fetch_redirect_response=False)
+        self.assertEqual(self.client.session['v1_exercise_results'],
+                         [{'exercise_index': 0}])
+
+
 for _base in (EngineGate, TherapistPlan, Callers, RuleIds, SingleExercisePaths,
-              Fix2Paths):
+              Fix2Paths, Fix3Paths):
     for _flag in (False, True):
         _name = '%sRtp%s' % (_base.__name__, 'On' if _flag else 'Off')
         globals()[_name] = override_settings(RTP_ENABLED=_flag)(

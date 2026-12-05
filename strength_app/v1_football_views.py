@@ -70,6 +70,11 @@ def football_assessment(request):
     patient, err = _get_patient(request)
     if err:
         return err
+    # Step 3a fix 3: football tests are app coaching; back lane stops them.
+    from .back_lane import stop_response
+    stop = stop_response(request, patient)
+    if stop:
+        return stop
 
     if not patient.athlete_tier_eligible:
         return redirect('v1_session_overview')
@@ -94,6 +99,11 @@ def football_assessment_execute(request, test_index):
     patient, err = _get_patient(request)
     if err:
         return err
+    # Step 3a fix 3: football tests are app coaching; back lane stops them.
+    from .back_lane import stop_response
+    stop = stop_response(request, patient)
+    if stop:
+        return stop
 
     if not patient.athlete_tier_eligible:
         return redirect('v1_session_overview')
@@ -165,6 +175,10 @@ def football_save_test_result(request):
     ).first()
     if patient is None or not patient.athlete_tier_eligible:
         return JsonResponse({'error': 'Not eligible'}, status=403)
+    from .back_lane import stop_response
+    stop = stop_response(request, patient, as_json=True)
+    if stop:
+        return stop
 
     try:
         data = json.loads(request.body)
@@ -282,6 +296,11 @@ def football_assessment_results(request):
     patient, err = _get_patient(request)
     if err:
         return err
+    # Step 3a fix 3: football tests are app coaching; back lane stops them.
+    from .back_lane import stop_response
+    stop = stop_response(request, patient)
+    if stop:
+        return stop
 
     if not patient.athlete_tier_eligible:
         return redirect('v1_session_overview')
@@ -556,6 +575,11 @@ def football_nordic_camera_test(request):
     patient, err = _get_patient(request)
     if err:
         return err
+    # Step 3a fix 3: football tests are app coaching; back lane stops them.
+    from .back_lane import stop_response
+    stop = stop_response(request, patient)
+    if stop:
+        return stop
     if not patient.athlete_tier_eligible:
         return redirect('v1_session_overview')
     return render(request, 'strength_app/football_nordic_camera_test.html', {})

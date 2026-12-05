@@ -149,3 +149,5 @@ same three lane texts above (pages) or return them as the refusal message
 (save calls) for a back-lane user.
 
 Fix 2: v1_stopped.html footer for the doctor lane now reads "Please speak with your doctor." (was "Please speak with your physiotherapist or GP. Once cleared, you can resume your programme from the dashboard.", which the therapist lane and other stops keep). The pre-match stretch overview, cooldown, session-complete, post-session feedback and legacy gate-test pages show the same lane texts or send the user to the session page.
+
+Fix 3 adds no new words. The football test battery, onboarding strength tests, asymmetry and onboarding complete pages show the same lane texts for a back-lane user; onboarding complete no longer shows "Your Starting Plan" to them.
