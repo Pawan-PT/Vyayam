@@ -106,6 +106,12 @@ def _get_or_refresh_session_data(request, patient):
     stored_date = request.session.get('v1_session_date', '')
     today_str = str(date.today())
 
+    # Step 3a: a back-lane user never reuses a stored plan and never gets
+    # the demo session. The engine returns the lane text instead.
+    from .back_lane import back_lane
+    if back_lane(patient):
+        stored = None
+
     if stored and stored_date == today_str:
         # RTP S12: a hold placed after today's session was cached must still stop it.
         from django.conf import settings as _settings
@@ -116,7 +122,7 @@ def _get_or_refresh_session_data(request, patient):
         if stored:
             return stored
 
-    if patient.patient_id in _DEMO_PATIENT_IDS:
+    if patient.patient_id in _DEMO_PATIENT_IDS and not back_lane(patient):
         data = dict(_DEMO_SESSION)
         data['meta'] = dict(_DEMO_SESSION['meta'])
         data['meta']['patient_id'] = patient.patient_id
@@ -244,7 +250,12 @@ def v1_dashboard(request):
     if err:
         return err
 
-    if patient.therapist_managed:
+    # Step 3a: only the therapist lane goes to the therapist plan. A
+    # doctor-lane key stops here with doctor text (no therapist handoff).
+    from .back_lane import back_lane, THERAPIST
+    _lane = back_lane(patient)
+    if (_lane and _lane['lane'] == THERAPIST
+            and (patient.therapist_managed or _lane['therapist_plan'])):
         return redirect('therapist_session_today')
 
     profile = patient.strength_profiles.order_by('-assessed_at').first()
@@ -263,6 +274,7 @@ def v1_dashboard(request):
         return render(request, 'strength_app/v1_stopped.html', {
             'patient': patient,
             'stop_reason': session_data.get('stop_reason', ''),
+            'back_lane': session_data.get('back_lane'),
         })
     if status == 'reassess':
         return render(request, 'strength_app/v1_stopped.html', {
@@ -429,6 +441,7 @@ def v1_session_overview(request):
         return render(request, 'strength_app/v1_stopped.html', {
             'patient': patient,
             'stop_reason': session_data.get('stop_reason', ''),
+            'back_lane': session_data.get('back_lane'),
         })
 
     working_sets = [_add_tempo_parts(ex) for ex in session_data.get('working_sets', [])]
@@ -547,6 +560,11 @@ def v1_warmup(request):
     if err:
         return err
 
+    # Step 3a: no app warmup or conditioning for a back-lane user.
+    from .back_lane import back_lane
+    if back_lane(patient):
+        return redirect('v1_session_overview')
+
     warmup_list = _DEMO_COACHED_WARMUP if patient.patient_id in _DEMO_PATIENT_IDS else _COACHED_WARMUP
     request.session['v1_warmup_exercises'] = warmup_list
     request.session['v1_in_warmup_flow'] = True
@@ -562,6 +580,11 @@ def v1_execute_warmup_exercise(request, warmup_index):
     patient, err = _require_patient(request)
     if err:
         return err
+
+    # Step 3a: no app warmup or conditioning for a back-lane user.
+    from .back_lane import back_lane
+    if back_lane(patient):
+        return redirect('v1_session_overview')
 
     warmup_exercises = request.session.get('v1_warmup_exercises', [])
     if not warmup_exercises or warmup_index >= len(warmup_exercises):
@@ -633,6 +656,12 @@ def v1_execute_exercise(request, exercise_index):
     request.session.pop('v1_warmup_exercises', None)
     request.session['v1_in_warmup_flow'] = False
 
+    # Step 3a: a plan stored before an injury flag was added never runs.
+    from .back_lane import back_lane
+    if back_lane(patient):
+        request.session.pop('v1_session', None)
+        return redirect('v1_session_overview')
+
     session_data = request.session.get('v1_session', {})
     working_sets = session_data.get('working_sets', [])
 
@@ -684,6 +713,12 @@ def v1_save_exercise_result(request):
 
     if request.method != 'POST':
         return JsonResponse({'error': 'POST required'}, status=405)
+
+    # Step 3a fix 1: no exercise result is tracked for a back-lane user.
+    from .back_lane import stop_response
+    stop = stop_response(request, patient, as_json=True)
+    if stop:
+        return stop
 
     if request.body:
         try:
@@ -831,6 +866,11 @@ def v1_undo_last_result(request):
     if request.method != 'POST':
         return redirect('v1_dashboard')
 
+    # Step 3a fix 3: no app result is edited for a back-lane user.
+    from .back_lane import back_lane
+    if back_lane(patient):
+        return redirect('v1_session_overview')
+
     from django.urls import reverse
     results = list(request.session.get('v1_exercise_results', []))
     main_done = int(request.session.get('v1_main_done', 0) or 0)
@@ -856,6 +896,12 @@ def v1_cooldown(request):
     patient, err = _require_patient(request)
     if err:
         return err
+
+    # Step 3a fix 2: no stored app plan is served, recorded or advanced
+    # for a back-lane user (no PeriodisationState change, no preview).
+    from .back_lane import back_lane
+    if back_lane(patient):
+        return redirect('v1_session_overview')
 
     session_data = request.session.get('v1_session', {})
     cooldown = session_data.get('cooldown', {})
@@ -889,6 +935,11 @@ def v1_conditioning_session(request):
     patient, err = _require_patient(request)
     if err:
         return err
+
+    # Step 3a: no app warmup or conditioning for a back-lane user.
+    from .back_lane import back_lane
+    if back_lane(patient):
+        return redirect('v1_session_overview')
 
     # Only for football athletes
     if not (hasattr(patient, 'athlete_tier_active') and patient.athlete_tier_active
@@ -950,6 +1001,12 @@ def v1_post_session_feedback(request):
     patient, err = _require_patient(request)
     if err:
         return err
+
+    # Step 3a fix 2: no stored app plan is served, recorded or advanced
+    # for a back-lane user (no PeriodisationState change, no preview).
+    from .back_lane import back_lane
+    if back_lane(patient):
+        return redirect('v1_session_overview')
 
     session_data = request.session.get('v1_session', {})
 
@@ -1113,6 +1170,12 @@ def v1_session_complete(request):
     patient, err = _require_patient(request)
     if err:
         return err
+
+    # Step 3a fix 2: no stored app plan is served, recorded or advanced
+    # for a back-lane user (no PeriodisationState change, no preview).
+    from .back_lane import back_lane
+    if back_lane(patient):
+        return redirect('v1_session_overview')
 
     feedback_id  = request.session.get('v1_feedback_id')
     workout_id   = request.session.get('v1_workout_id')

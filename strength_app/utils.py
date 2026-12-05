@@ -254,6 +254,14 @@ def generate_prescription(patient):
       4 = Comfortable      → 3 sets × 12 reps
       5 = Advanced         → 3 sets × 15 reps (+ flag ready_to_advance)
     """
+    # Step 3a (E-O4): a back-lane user gets no app exercises here either.
+    from .back_lane import back_lane
+    lane = back_lane(patient)
+    if lane:
+        return {
+            'stretching': [], 'strength': [], 'cardio': [], 'balance': [],
+            'meta': {'back_lane': dict(lane), 'stop_reason': lane['text']},
+        }
     from .exercise_progressions import (
         PROGRESSION_CHAINS, DEFAULT_GATE_TEST_FAMILIES,
         get_dosage_for_level, CAPABILITY_STRING_TO_NUMERIC,

@@ -40,8 +40,18 @@
     <div class="my-5"></div>
     {% endif %}
 
+    {% if back_lane and back_lane.therapist_plan %}
+    <a href="{% url 'therapist_session_today' %}" data-back-lane="therapist-plan"
+       class="inline-flex items-center gap-2 px-6 py-3 mb-4 bg-gradient-to-r from-primary to-primary-container text-white font-bold rounded-xl no-underline">
+      <i class="fas fa-user-md"></i>Open your therapist's plan
+    </a>
+    {% endif %}
     <p class="text-xs text-on-secondary-container opacity-70 mb-6">
+      {% if back_lane and back_lane.lane == 'doctor' %}
+      Please speak with your doctor.
+      {% else %}
       Please speak with your physiotherapist or GP. Once cleared, you can resume your programme from the dashboard.
+      {% endif %}
     </p>
     <a href="{% url 'v1_dashboard' %}"
        class="inline-flex items-center gap-2 px-6 py-3 border-2 border-primary text-primary font-bold rounded-xl no-underline">

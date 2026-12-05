@@ -356,6 +356,11 @@ def gate_testing(request: 'HttpRequest'):
         return redirect('patient_login')
 
     patient = get_object_or_404(PatientProfile, patient_id=patient_id)
+    # Step 3a fix 2: legacy camera tests and progression are app coaching.
+    from .back_lane import stop_response
+    stop = stop_response(request, patient)
+    if stop:
+        return stop
 
     if request.method == 'POST':
         families = _build_family_session_list()
@@ -396,6 +401,11 @@ def execute_gate_test(request: HttpRequest, family_index: int, level_index: int)
         return redirect('patient_login')
 
     patient = get_object_or_404(PatientProfile, patient_id=patient_id)
+    # Step 3a fix 2: legacy camera tests and progression are app coaching.
+    from .back_lane import stop_response
+    stop = stop_response(request, patient)
+    if stop:
+        return stop
     families = request.session.get('gate_families')
 
     if not families or family_index >= len(families):
@@ -464,6 +474,10 @@ def save_gate_test_result(request: HttpRequest):
             return JsonResponse({'success': False, 'error': 'Not authenticated'})
 
         patient = get_object_or_404(PatientProfile, patient_id=patient_id)
+        from .back_lane import stop_response
+        stop = stop_response(request, patient, as_json=True)
+        if stop:
+            return stop
         families = request.session.get('gate_families', [])
 
         family_index = int(data.get('family_index', 0))
@@ -687,6 +701,11 @@ def gate_test_results(request: HttpRequest):
         return redirect('patient_login')
 
     patient = get_object_or_404(PatientProfile, patient_id=patient_id)
+    # Step 3a fix 2: legacy camera tests and progression are app coaching.
+    from .back_lane import stop_response
+    stop = stop_response(request, patient)
+    if stop:
+        return stop
 
     # Read completed families from session
     families = request.session.get('gate_families', [])
@@ -765,6 +784,15 @@ def prescription(request: HttpRequest):
     if request.method == 'POST':
         # Generate prescription using real backend
         prescription_data = generate_prescription(patient)
+
+        # Step 3a: back-lane users see the lane text; nothing is stored.
+        lane = (prescription_data.get('meta') or {}).get('back_lane')
+        if lane:
+            return render(request, 'strength_app/v1_stopped.html', {
+                'patient': patient,
+                'stop_reason': lane['text'],
+                'back_lane': lane,
+            })
         
         # Convert ExerciseCategory enums to strings for JSON serialization
         # Sections that contain lists of exercise dicts
@@ -866,6 +894,11 @@ def save_exercise_results(request: HttpRequest):
             data = json.loads(request.body)
             
             patient_id = request.session.get('patient_id')
+            from .back_lane import stop_response
+            _p = PatientProfile.objects.filter(patient_id=patient_id).first() if patient_id else None
+            stop = stop_response(request, _p, as_json=True) if _p else None
+            if stop:
+                return stop
             exercise_index = data.get('exercise_index')
             
             # Store results in session
@@ -901,6 +934,11 @@ def workout_complete(request: HttpRequest):
         return redirect('patient_login')
     
     patient = get_object_or_404(PatientProfile, patient_id=patient_id)
+    # Step 3a fix 2: legacy camera tests and progression are app coaching.
+    from .back_lane import stop_response
+    stop = stop_response(request, patient)
+    if stop:
+        return stop
     
     if request.method == 'POST':
         # Collect post-workout feedback
@@ -1233,6 +1271,13 @@ def exercise_execute(request, exercise_id):
 
     patient = get_object_or_404(PatientProfile, patient_id=patient_id)
 
+    # Step 3a fix 1: a self-picked library exercise is app coaching, so a
+    # back-lane user gets the lane text instead.
+    from .back_lane import stop_response
+    stop = stop_response(request, patient)
+    if stop:
+        return stop
+
     from .exercise_system.exercise_registry_v2 import EXERCISE_METADATA
     from .exercise_content import EXERCISE_CONTENT
     from .exercise_content_gap_fill import EXERCISE_CONTENT_GAP_FILL as EXERCISE_CONTENT_GAP
@@ -1295,6 +1340,13 @@ def stretch_protocol(request: HttpRequest):
 
     patient = get_object_or_404(PatientProfile, patient_id=patient_id)
 
+    # Step 3a fix 2: the 12-stretch routine is an app plan, so GET and POST
+    # both show the lane text to a back-lane user.
+    from .back_lane import stop_response
+    stop = stop_response(request, patient)
+    if stop:
+        return stop
+
     if request.method == 'POST':
         request.session['stretch_results'] = []
         return redirect('stretch_execute', stretch_index=0)
@@ -1321,6 +1373,10 @@ def stretch_execute(request: HttpRequest, stretch_index: int):
         return redirect('stretch_complete')
 
     patient = get_object_or_404(PatientProfile, patient_id=patient_id)
+    from .back_lane import stop_response
+    stop = stop_response(request, patient)
+    if stop:
+        return stop
     stretch = PRE_MATCH_STRETCHES[stretch_index]
     is_last = stretch_index == TOTAL_STRETCHES - 1
     progress_percent = round((stretch_index / TOTAL_STRETCHES) * 100)
@@ -1345,6 +1401,12 @@ def save_stretch_result(request: HttpRequest):
     patient_id = request.session.get('patient_id')
     if not patient_id:
         return JsonResponse({'error': 'Not authenticated'}, status=401)
+
+    from .back_lane import stop_response
+    patient = PatientProfile.objects.filter(patient_id=patient_id).first()
+    stop = stop_response(request, patient, as_json=True) if patient else None
+    if stop:
+        return stop
 
     try:
         data = json.loads(request.body)
@@ -1387,6 +1449,11 @@ def stretch_complete(request: HttpRequest):
         return redirect('patient_login')
 
     patient = get_object_or_404(PatientProfile, patient_id=patient_id)
+    from .back_lane import stop_response
+    stop = stop_response(request, patient)
+    if stop:
+        request.session.pop('stretch_results', None)
+        return stop
     results = request.session.pop('stretch_results', [])
 
     stretches_completed = sum(1 for r in results if r.get('completed'))

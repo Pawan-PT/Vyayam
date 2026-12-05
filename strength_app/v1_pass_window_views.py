@@ -27,7 +27,7 @@ MAX_TRIAL_MS = 600000
 
 
 def _start_level(patient):
-    last = GameSession.objects.filter(athlete=patient, game_id=GAME_ID).first()
+    last = GameSession.objects.filter(athlete=patient, game_id=GAME_ID).order_by('-started_at', '-id').first()
     stored = (last.summary or {}).get('next_level') if last else None
     return pw.clamp_level(stored) if isinstance(stored, int) else pw.MIN_LEVEL
 

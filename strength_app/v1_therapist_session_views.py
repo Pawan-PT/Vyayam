@@ -57,20 +57,28 @@ def _require_patient(request):
         patient = PatientProfile.objects.get(patient_id=pid)
     except PatientProfile.DoesNotExist:
         return None, redirect('patient_login')
-    if not patient.therapist_managed:
+    # Step 3a: only the therapist lane runs therapist work. A doctor-lane
+    # key (medical/unknown) means no therapist handoff and no plan.
+    from .back_lane import back_lane, THERAPIST
+    lane = back_lane(patient)
+    if (not lane or lane['lane'] != THERAPIST
+            or not (patient.therapist_managed or lane['therapist_plan'])):
         return None, redirect('v1_dashboard')
     return patient, None
 
 
 def _active_link(patient):
-    """The patient's currently-active therapist link. We assume one — therapist
-    apps that need multi-therapist routing can extend later."""
+    """The patient's currently-active therapist link.
+
+    shortcut: with 2+ active links the latest accepted one wins (then
+    latest invited, then id, so the pick is the same every time). Upgrade
+    when multi-therapist routing is designed."""
     if patient.user_id is None:
         return None
     return (
         TherapistPatientLink.objects
         .filter(patient_id=patient.user_id, status='active')
-        .order_by('-accepted_at', '-invited_at')
+        .order_by('-accepted_at', '-invited_at', 'id')
         .first()
     )
 

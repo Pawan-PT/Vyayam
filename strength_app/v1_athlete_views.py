@@ -154,6 +154,7 @@ def athlete_today(request):
         'next_match': _next_match(patient),
         'session_status': status,
         'session_stop_reason': (session_data or {}).get('stop_reason', ''),
+        'back_lane': (session_data or {}).get('back_lane'),
         'working_sets': working_sets,
         'session_summary': (session_data or {}).get('session_summary', {}),
         'tests_due': tests_due,

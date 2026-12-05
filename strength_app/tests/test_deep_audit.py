@@ -933,6 +933,19 @@ class TestDAC14RedFlagMapIntegrity(TestCase):
                     f'content/tag layers',
                 )
 
+    def test_red_flag_map_every_key_has_a_lane(self):
+        """Step 3a: every map key is named in back_lane.FLAG_LANES as
+        therapist (injury) or doctor (medical); unknown keys = doctor."""
+        from strength_app.back_lane import (DOCTOR, FLAG_LANES, THERAPIST,
+                                            flag_lane)
+        from strength_app.red_flag_map import RED_FLAG_EXERCISE_MAP
+        self.assertEqual(set(FLAG_LANES), set(RED_FLAG_EXERCISE_MAP))
+        for flag in RED_FLAG_EXERCISE_MAP:
+            self.assertIn(flag_lane(flag), (THERAPIST, DOCTOR), flag)
+        for medical in ('hypertension', 'osteoporosis', 'hernia'):
+            self.assertEqual(flag_lane(medical), DOCTOR)
+        self.assertEqual(flag_lane('not_a_known_key'), DOCTOR)
+
 
 class TestDAC12RepQualityHonesty(TestCase):
     """C12 — derived rep colors are labeled, never presented as CV data."""

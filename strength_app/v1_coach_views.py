@@ -458,7 +458,7 @@ def coach_athlete_detail(request, patient_id):
         'link': link,
         'coach': request.therapist,
         'adherence': _calc_adherence(patient),
-        'mind_lab_latest': GameSession.objects.filter(athlete=patient).first(),
+        'mind_lab_latest': GameSession.objects.filter(athlete=patient).order_by('-started_at', '-id').first(),
         'rtp_override_locked': _rtp_override_locked(patient),
         'rtp_coach': _rtp_coach_summary(patient),
     }

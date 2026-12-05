@@ -122,3 +122,32 @@ New error words. Review before release:
 | Therapist invite or onboarding edit, blank, bad or over-100 age (fix 1) | "Please enter the patient's age in years (18-100)." |
 | Therapist invite or onboarding edit, age under 18 (fix 1) | "Patients must be 18 or older." |
 | Therapist Simulate accept, invite age missing or not 18-100 (fix 1) | "Patient not activated: the invite needs an age of 18-100." |
+
+## Build step 3a - back-lane words (2026-12, patient and coach visible)
+
+An injured user (therapist lane) or a user with a medical or unknown key
+(doctor lane) gets no app plan. These words replace the plan. No diagnosis is
+named. Source: strength_app/back_lane.py and the templates below. Review
+before release:
+
+| Where | Words |
+|---|---|
+| Therapist lane, published plan (stop_reason) | "Your therapist has set your plan. Please train only from your therapist's plan. The app will not add or change exercises." |
+| Therapist lane, no published plan (stop_reason) | "You told us about an injury or pain. Please see a physiotherapist before you train. The app will not make a plan for you. When your therapist sets your plan, it will show here." |
+| Doctor lane (stop_reason) | "You told us about a health condition. Please see a doctor before you train. The app will not make a plan for you." |
+| v1_stopped.html and athlete_today.html link | "Open your therapist's plan" |
+| coach_override.html, doctor lane | "This athlete reported a health condition. The app makes no plan. They need a doctor first." |
+| coach_override.html, therapist lane | "This athlete reported an injury or pain. The app makes no plan. Only their therapist's published plan applies." |
+
+The old swap note in v1_prescription_engine.py ("... swapped to a safer
+alternative based on your screening.") can no longer show: a user with any
+red-flag key never reaches it, and a user with none gets no swap.
+
+Fix 1 adds no new words. The library exercise page, the pre-match stretch
+pages, the onboarding camera test page and the result-save calls now show the
+same three lane texts above (pages) or return them as the refusal message
+(save calls) for a back-lane user.
+
+Fix 2: v1_stopped.html footer for the doctor lane now reads "Please speak with your doctor." (was "Please speak with your physiotherapist or GP. Once cleared, you can resume your programme from the dashboard.", which the therapist lane and other stops keep). The pre-match stretch overview, cooldown, session-complete, post-session feedback and legacy gate-test pages show the same lane texts or send the user to the session page.
+
+Fix 3 adds no new words. The football test battery, onboarding strength tests, asymmetry and onboarding complete pages show the same lane texts for a back-lane user; onboarding complete no longer shows "Your Starting Plan" to them.

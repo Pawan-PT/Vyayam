@@ -210,6 +210,12 @@ def get_alternative_for_excluded(patient, exercise_id, movement_pattern):
     alternative for the given movement pattern. Returns None if no alternative found.
     """
     from .red_flag_map import get_alternative
+    from .back_lane import back_lane
+
+    # Step 3a (E-O4): a back-lane user never gets a swap. The engine gate
+    # stops them first; this keeps the rule if another caller appears.
+    if back_lane(patient):
+        return None
 
     red_flags = patient.red_flags_json or []
     for flag_id in red_flags:

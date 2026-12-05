@@ -41,19 +41,18 @@ class TestE2RedFlagWorkingSets(TestCase):
         self.assertIn('full_squats', filtered)
 
     def test_alternative_is_not_itself_excluded(self):
-        from strength_app.red_flag_map import (RED_FLAG_EXERCISE_MAP,
-                                               get_excluded_exercises)
+        # Step 3a (E-O4) changed this contract: a flagged user gets NO
+        # swap at all. Checked for every map key and every pattern, so
+        # this is stricter than the old "swap is not excluded" check.
+        from strength_app.red_flag_map import RED_FLAG_EXERCISE_MAP
         from strength_app.v1_safety_logic import get_alternative_for_excluded
-        flag = 'lower_back_disc'
-        patient = _make_patient('E2P2', '9000009902',
-                                red_flags_json=[flag])
-        replacements = RED_FLAG_EXERCISE_MAP[flag].get('replace_with', {})
-        self.assertTrue(replacements, 'fixture flag has no replacements')
-        pattern = next(iter(replacements))
-        alt = get_alternative_for_excluded(patient, 'anything', pattern)
-        self.assertIsNotNone(alt)
-        self.assertNotIn(alt, get_excluded_exercises([flag]),
-                         'substitution returned an excluded exercise')
+        for i, (flag, cfg) in enumerate(RED_FLAG_EXERCISE_MAP.items()):
+            patient = _make_patient(f'E2P2{i:02d}', f'90000099{i:02d}',
+                                    red_flags_json=[flag])
+            for pattern in (cfg.get('replace_with') or {}):
+                self.assertIsNone(
+                    get_alternative_for_excluded(patient, 'anything', pattern),
+                    f'{flag}: swap {pattern} offered to a back-lane user')
 
     def test_generated_session_contains_no_excluded_exercise(self):
         from strength_app.red_flag_map import get_excluded_exercises
@@ -69,7 +68,11 @@ class TestE2RedFlagWorkingSets(TestCase):
         session = generate_v1_session(patient)
         working_ids = [ex['exercise_id']
                        for ex in session.get('working_sets', [])]
-        self.assertTrue(working_ids, 'engine produced an empty session')
+        # Step 3a (E-O4): an injured user gets no app plan at all, only
+        # the therapist-lane text.
+        self.assertEqual(session.get('status'), 'stopped')
+        self.assertEqual(session['back_lane']['lane'], 'therapist')
+        self.assertEqual(working_ids, [], 'engine built a plan for an injured user')
         hits = [x for x in working_ids if x in excluded]
         self.assertEqual(hits, [],
                          f'red-flagged patient prescribed excluded: {hits}')
