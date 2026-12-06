@@ -236,3 +236,11 @@ part (A s5_25). Review before release:
 Not changed here: the onboarding question labels themselves (the athlete
 reads them to answer). UNRESOLVED -- HUMAN REVIEW: whether those question
 labels may keep diagnosis words such as "cancer" or "epilepsy".
+
+## Build step 6a fix 1 - doctor-lane red flags hold; red stop footer (2026-12)
+
+A doctor-lane red-flag answer now opens the same red hold as an absolute stop, so an untick cannot clear it. The stopped page footer follows the safety arbiter's lane. A red lane (absolute stop, red hold, doctor lane, youth block, fail closed) shows the doctor line only, with no clearance or resume promise (E-C14, E-C23). Other lanes keep their text. No diagnosis or body tissue is named (A s5_25). Review before release:
+
+| Where | Words |
+|---|---|
+| Stopped page footer, red lane (v1_stopped.html) | "Please speak with your doctor." |

@@ -215,6 +215,15 @@ def v1_pain_stop(request):
     patient, err = _require_patient(request)
     if err:
         return err
+    # Step 6a fix 1: a red-lane athlete gets the red stop text and the doctor
+    # footer here too (lane from the safety arbiter, the one source).
+    from .safety_arbiter import RED, decide
+    decision = decide(patient)
+    if decision['lane'] == RED:
+        return render(request, 'strength_app/v1_stopped.html', {
+            'patient': patient, 'stop_reason': decision['text'],
+            'back_lane': decision['back_lane'], 'safety_lane': RED,
+        })
     return render(request, 'strength_app/v1_stopped.html', {
         'patient': patient,
         'pain_stop': True,
@@ -272,6 +281,7 @@ def v1_dashboard(request):
             'patient': patient,
             'stop_reason': session_data.get('stop_reason', ''),
             'back_lane': session_data.get('back_lane'),
+            'safety_lane': session_data.get('safety_lane'),
         })
     if status == 'reassess':
         return render(request, 'strength_app/v1_stopped.html', {
@@ -439,6 +449,7 @@ def v1_session_overview(request):
             'patient': patient,
             'stop_reason': session_data.get('stop_reason', ''),
             'back_lane': session_data.get('back_lane'),
+            'safety_lane': session_data.get('safety_lane'),
         })
 
     working_sets = [_add_tempo_parts(ex) for ex in session_data.get('working_sets', [])]

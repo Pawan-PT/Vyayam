@@ -1200,8 +1200,8 @@ def _log_red_flag_change(patient, old_flags, new_flags, old_stop, new_stop):
 
 
 def _open_red_holds_for(patient, abs_stops):
-    """Step 6a. Open one red HoldRecord per ticked absolute-stop key (rule
-    E-O2), then try one E-O2 referral per new record. The hold never waits on
+    """Step 6a. Open one red HoldRecord per ticked absolute-stop key, and (fix 1)
+    per doctor-lane red-flag key from back_lane.doctor_keys (rule E-O2), then try one E-O2 referral per new record. The hold never waits on
     the referral. Returns True when any red or heart record is open.
     chest_pain_exertion and recent_cardiac_event are kind red here; step 7
     moves them to kind heart."""
@@ -1210,7 +1210,7 @@ def _open_red_holds_for(patient, abs_stops):
     from .youth import youth_block
     if youth_block(patient):
         return False
-    known = dict(ABSOLUTE_STOP_OPTIONS)
+    known = {**dict(ABSOLUTE_STOP_OPTIONS), **dict(RED_FLAG_OPTIONS)}
     new_keys = []
     for key in dict.fromkeys(abs_stops):
         source = key if key in known else 'unknown_key'
@@ -1290,7 +1290,13 @@ def onboarding_red_flags(request):
         # Step 6a (round5_review #5, #7, #8): every ticked absolute-stop key
         # opens a red hold whatever RTP_ENABLED says. An untick never closes
         # it. A youth is already red via youth_block: no record of any kind.
-        red_open = _open_red_holds_for(patient, abs_stops)
+        # Fix 1: doctor-lane red-flag keys are red stops too (E-O2, E-O3).
+        from .back_lane import doctor_keys
+        red_open = _open_red_holds_for(patient, list(abs_stops) + doctor_keys(red_flags))
+        # The stop card stays for absolute stops (doctor-lane users continue
+        # onboarding as before and are stopped by decide()).
+        stop_card = patient.absolute_stop or bool(
+            red_open and _open_red_sources(patient) & set(dict(ABSOLUTE_STOP_OPTIONS)))
 
         # Step 3b (E-O4): a self-reported injury tells the treating
         # therapist now, not only when the user next opens a session.
@@ -1302,7 +1308,7 @@ def onboarding_red_flags(request):
                 'back-lane handoff alert failed for %s', patient.patient_id,
                 exc_info=True)
 
-        if patient.absolute_stop or red_open:
+        if stop_card:
             from .safety_arbiter import ABSOLUTE_STOP_DEFAULT
             return render(request, 'strength_app/onboarding_red_flags.html', {
                 'patient': patient,
