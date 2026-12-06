@@ -187,7 +187,9 @@ class _NoLift:
         av.place_hold(self.p, role=av.SYSTEM, reason='session_feedback',
                       kind=HoldRecord.FEEDBACK, rule_id='S9')
         self.assertFalse(av.lift_hold(self.p, actor=self.coach))
-        self.assertTrue(av.lift_hold(self.p, actor=self.therapist))
+        from strength_app.tests.test_step8_return_lane import full_release  # step 8: A s1_13
+        self.assertTrue(av.lift_hold(self.p, actor=self.therapist,
+                                     release=full_release(self.therapist)))
         self.assertIsNotNone(HoldRecord.objects.get(patient=self.p).closed_at)
         self.assertFalse(AvailabilityStatus.objects.get(patient=self.p).medical_hold)
 

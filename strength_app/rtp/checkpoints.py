@@ -74,11 +74,11 @@ def pass_gate(checkpoint, *, actor):
     still pending. Never changes the stage number."""
     patient = checkpoint.patient
     role = av.resolve_role(actor, patient)
-    if role != av.THERAPIST:
-        return _deny('pass_gate', actor, role, patient, 'therapist_only') or False
+    if not av.is_owner(actor, patient):  # step 8: the treating clinician only
+        return _deny('pass_gate', actor, role, patient, 'owner_only') or False
     if checkpoint.passed_at:
         return _deny('pass_gate', actor, role, patient, 'already_passed') or False
-    if av.is_held(patient):
+    if av.held_now(patient):  # step 8 (A s4_15): read directly, RTP on or off
         return _deny('pass_gate', actor, role, patient, 'hold_active') or False
     if checkpoint.measures.filter(status=CheckpointMeasure.PENDING).exists():
         return _deny('pass_gate', actor, role, patient, 'pending_measures') or False

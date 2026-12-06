@@ -1242,6 +1242,17 @@ def _open_red_holds_for(patient, abs_stops, heart_yes=()):
                            router=route)
     return av.open_red_holds(patient).exists()
 
+def _keep_lane_keys(patient, old_flags, new_flags):
+    """Step 8: old therapist-lane keys stay while held or on a published therapist
+    plan; an untick there is a self-report that must change nothing (A s4_15)."""
+    from .back_lane import FLAG_LANES, THERAPIST, published_therapist_plan
+    from .rtp import availability as av
+    if not (av.held_now(patient) or published_therapist_plan(patient) is not None):
+        return new_flags
+    kept = [k for k in old_flags if FLAG_LANES.get(k) == THERAPIST and k not in new_flags]
+    return list(new_flags) + kept
+
+
 def _heart_questions():
     """Step 7: (key, text) for the onboarding heart screen."""
     from . import red_triggers as rt
@@ -1286,6 +1297,9 @@ def onboarding_red_flags(request):
                     'total': _total_steps(patient),
                 })
 
+        # Step 8 (A s4_15): while a hold is open or the treating therapist's plan
+        # is active, removing an injury answer changes no lane: keep those keys.
+        red_flags = _keep_lane_keys(patient, old_flags, red_flags)
         patient.red_flags_json        = red_flags
         patient.surgical_history_json = [s.strip() for s in surgical_raw.split(',') if s.strip()]
         patient.medications_json      = [m.strip() for m in meds_raw.split(',') if m.strip()]

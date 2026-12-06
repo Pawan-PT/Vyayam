@@ -122,20 +122,53 @@ def open_red_holds(patient):
                                      kind__in=HoldRecord.NO_LIFT_KINDS)
 
 
-def _open_record(patient, kind, rule_id, source):
+def treating_clinician(patient):
+    """Step 8: the TherapistProfile of the treating clinician. With a published
+    therapist_app plan on the active link, that plan's therapist (same user) and
+    no one else; with no published plan, the assigned therapist. None when the
+    record cannot show one (fail closed)."""
+    from ..back_lane import published_therapist_plan
+    from ..models import TherapistProfile
+    rx = published_therapist_plan(patient)
+    if rx is not None:
+        return TherapistProfile.objects.filter(user_id=rx.link.therapist.user_id).first()
+    return patient.assigned_therapist
+
+
+def is_owner(actor, patient):
+    """Step 8: True only for the treating clinician themselves. A doctor by role,
+    another therapist, a coach, the athlete or the app is never the owner."""
+    from ..models import TherapistProfile
+    if not isinstance(actor, TherapistProfile) or is_doctor(actor):
+        return False
+    owner = treating_clinician(patient)
+    return owner is not None and owner.pk == actor.pk
+
+
+def held_now(patient):
+    """Step 8 (A s4_15): a hold is open, read directly, RTP_ENABLED on or off."""
+    return (AvailabilityStatus.objects.filter(patient=patient, medical_hold=True).exists()
+            or HoldRecord.objects.filter(patient=patient, closed_at__isnull=True).exists())
+
+
+def _open_record(patient, kind, rule_id, source, owner=None):
     """One open record per kind and source. Returns (record, created)."""
     rec = HoldRecord.objects.filter(patient=patient, kind=kind, source=source,
                                     closed_at__isnull=True).first()
     if rec is not None:
         return rec, False
     return HoldRecord.objects.create(patient=patient, kind=kind, rule_id=rule_id,
-                                     source=str(source)[:60]), True
+                                     source=str(source)[:60], owner=owner), True
 
 
 def place_hold(patient, *, actor=None, role=SYSTEM, reason='', kind=None, rule_id='',
                source=''):
     """Any known role may place a hold. Never touches the stage number.
-    Step 6a: with a kind, the app ('system') also opens a HoldRecord."""
+    Step 6a: with a kind, the app ('system') also opens a HoldRecord.
+    Step 8: every hold opens a record with an owner (A s1_13): a feedback hold
+    is owned by the treating clinician; a hold a therapist places by hand is
+    theirs; a hold a coach places shows no clinician owner. Red and heart holds
+    have no owner and stay unliftable."""
     if role != SYSTEM:
         role = resolve_role(actor, patient)
         if role is None:
@@ -143,7 +176,11 @@ def place_hold(patient, *, actor=None, role=SYSTEM, reason='', kind=None, rule_i
     if kind is not None:
         if role != SYSTEM:
             return _deny('place_hold', actor, role, patient, 'record_system_only', kind=kind)
-        _open_record(patient, kind, rule_id, source or reason)
+        owner = treating_clinician(patient) if kind == HoldRecord.FEEDBACK else None
+        _open_record(patient, kind, rule_id, source or reason, owner=owner)
+    else:
+        owner = actor if role == THERAPIST and is_owner(actor, patient) else None
+        _open_record(patient, HoldRecord.CLINICIAN, 'S9', reason or role or 'hold', owner=owner)
     row = _get_or_create(patient)
     newly_held = not row.medical_hold
     if newly_held:
@@ -151,8 +188,11 @@ def place_hold(patient, *, actor=None, role=SYSTEM, reason='', kind=None, rule_i
         row.save(update_fields=['medical_hold', 'updated_at'])
     # S5: a red flag invalidates an approved clearance. The therapist must decide again.
     invalidated = ClearanceRecord.invalidate_active(patient, 'red_flag')
+    # Step 8: a new hold of any kind also voids a "results sent" return state.
+    from .models import ReturnEscalation
+    voided = ReturnEscalation.void_active(patient, 'new_hold')
     audit.log('place_hold', 'allowed', actor=actor, role=role, patient=patient, reason=reason,
-              clearances_invalidated=invalidated)
+              clearances_invalidated=invalidated, return_voided=voided)
     if newly_held:
         from . import notify  # S10: a hold is never silent
         notify.hold_placed(patient, reason)
@@ -172,29 +212,72 @@ def place_red_hold(patient, source, rule_id='E-O2', kind=HoldRecord.RED):
     return created
 
 
-def lift_hold(patient, *, actor, role=None):
-    """Therapist only. Step 6a: refused for every role while a red or heart
-    record is open (doctor-only clearance is UNRESOLVED, E-C14 / E-C23)."""
+RELEASE_FIELDS = ('registration_id', 'released_at', 'scope', 'conditions')
+
+
+def release_missing(actor, release):
+    """A s1_13: the release fields that are missing or wrong. The named clinician
+    is the actor; the registration ID must be the actor's own on record."""
+    from django.utils import timezone
+    release = release if isinstance(release, dict) else {}
+    missing = []
+    reg = str(release.get('registration_id') or '').strip()
+    if not reg or reg != str(getattr(actor, 'license_number', '') or '').strip():
+        missing.append('registration_id')
+    at = release.get('released_at')
+    if not hasattr(at, 'tzinfo') or at.tzinfo is None or at > timezone.now():
+        missing.append('released_at')
+    if release.get('scope') != HoldRecord.ALL_TRAINING:
+        missing.append('scope')
+    if not str(release.get('conditions') or '').strip():
+        missing.append('conditions')
+    return missing
+
+
+def lift_hold(patient, *, actor, role=None, release=None):
+    """The only release path. Step 6a: refused for every role while a red or
+    heart record is open (E-C14, E-C23). Step 8 (A s1_13): closes the open holds
+    only when every one is owned by this clinician and the release carries every
+    s1_13 field (registration ID, release time, release scope, conditions).
+    Anyone else (athlete, coach, HoP, parent, another therapist, a doctor by
+    role, any app engine) is refused and audited; the hold stays."""
     role = _role_for(actor, patient, role)
     if open_red_holds(patient).exists():
         return _deny('lift_hold', actor, role, patient, 'red_or_heart_hold')
-    if role != THERAPIST:
-        return _deny('lift_hold', actor, role, patient, 'therapist_only')
-    from django.utils import timezone
-    HoldRecord.objects.filter(patient=patient, closed_at__isnull=True,
-                              kind=HoldRecord.FEEDBACK).update(closed_at=timezone.now())
+    from ..models import TherapistProfile
+    if not isinstance(actor, TherapistProfile) or is_doctor(actor):
+        return _deny('lift_hold', actor, role, patient, 'not_hold_owner')
+    records = list(HoldRecord.objects.filter(patient=patient, closed_at__isnull=True))
+    if not records:
+        return _deny('lift_hold', actor, role, patient, 'owner_unknown')
+    if any(r.owner_id is None for r in records):
+        return _deny('lift_hold', actor, role, patient, 'owner_unknown')
+    if any(r.owner_id != actor.pk for r in records):
+        return _deny('lift_hold', actor, role, patient, 'not_hold_owner')
+    missing = release_missing(actor, release)
+    if missing:
+        return _deny('lift_hold', actor, role, patient, 'incomplete_release', missing=missing)
+    HoldRecord.objects.filter(pk__in=[r.pk for r in records]).update(
+        closed_at=release['released_at'])
     row = _get_or_create(patient)
     row.medical_hold = False
     row.save(update_fields=['medical_hold', 'updated_at'])
-    audit.log('lift_hold', 'allowed', actor=actor, role=role, patient=patient)
+    audit.log('lift_hold', 'allowed', actor=actor, role=role, patient=patient,
+              registration_id=release['registration_id'],
+              released_at=release['released_at'].isoformat(), scope=release['scope'],
+              conditions=str(release['conditions'])[:200],
+              records=[r.pk for r in records])
     return True
 
 
 def set_stage(patient, number, *, actor, role=None):
-    """Therapist only. The only path that writes a stage number."""
+    """The only path that writes a stage number. Step 8: the treating clinician
+    only, and never while a hold is open (A s4_15 stage freeze)."""
     role = _role_for(actor, patient, role)
-    if role != THERAPIST:
-        return _deny('set_stage', actor, role, patient, 'therapist_only', stage=number)
+    if not is_owner(actor, patient):
+        return _deny('set_stage', actor, role, patient, 'owner_only', stage=number)
+    if held_now(patient):
+        return _deny('set_stage', actor, role, patient, 'hold_active', stage=number)
     if not isinstance(number, int) or isinstance(number, bool) or number < 1:
         return _deny('set_stage', actor, role, patient, 'bad_stage', stage=number)
     row = _get_or_create(patient)
@@ -203,12 +286,16 @@ def set_stage(patient, number, *, actor, role=None):
     row.save(update_fields=['base_status', 'stage_number', 'updated_at'])
     audit.log('set_stage', 'allowed', actor=actor, role=role, patient=patient,
               old_stage=old, new_stage=number)
+    from . import return_lane  # A s5_26: a return stage with no criteria asks for them
+    return_lane.request_missing_criteria(patient)
     return True
 
 
 def set_base_status(patient, new_status, *, actor, role=None):
     """available / modified / restricted. Rehab stage goes through set_stage.
-    The app can never call this successfully."""
+    The app can never call this successfully. Step 8: a therapist must be the
+    treating clinician and no hold may be open (A s4_15); a coach may only
+    tighten, as before."""
     role = _role_for(actor, patient, role)
     if new_status not in _RANK:
         return _deny('set_status', actor, role, patient, 'bad_status', requested=new_status)
@@ -221,6 +308,11 @@ def set_base_status(patient, new_status, *, actor, role=None):
         if _RANK[new_status] < _RANK.get(row.base_status, 0):
             return _deny('set_status', actor, role, patient, 'coach_cannot_loosen',
                          requested=new_status)
+    else:
+        if not is_owner(actor, patient):
+            return _deny('set_status', actor, role, patient, 'owner_only', requested=new_status)
+        if held_now(patient):
+            return _deny('set_status', actor, role, patient, 'hold_active', requested=new_status)
     old = row.base_status
     row.base_status = new_status
     if old == REHAB_STAGE:
@@ -229,7 +321,6 @@ def set_base_status(patient, new_status, *, actor, role=None):
     audit.log('set_status', 'allowed', actor=actor, role=role, patient=patient,
               old=old, new=new_status)
     return True
-
 
 # --- S4 guards on the coach screens -----------------------------------------
 # These screens are coach screens, so the actor is always treated as a coach here.
@@ -253,7 +344,17 @@ def override_reduce_only(patient):
 
 def check_coach_override(patient, actor, items):
     """(allowed, message). Hold or rehab stage: reject all. Restricted: only
-    'remove' (and 'keep', which changes nothing) pass."""
+    'remove' (and 'keep', which changes nothing) pass.
+    Step 8 (A s4_15, return lane): while a hold is open, at a clinician-set
+    rehab stage, or on the treating therapist's published plan, a coach changes
+    no plan, RTP on or off."""
+    from ..back_lane import published_therapist_plan
+    row = _row(patient)
+    if (held_now(patient) or (row and row.base_status == REHAB_STAGE)
+            or published_therapist_plan(patient) is not None):
+        _deny('coach_override', actor, COACH, patient, 'locked',
+              status=effective_status(patient))
+        return False, LOCKED_MESSAGE
     if not enabled():
         return True, ''
     locked = override_lock_message(patient)

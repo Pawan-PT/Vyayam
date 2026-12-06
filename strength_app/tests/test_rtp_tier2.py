@@ -253,9 +253,13 @@ class TestS7Checkpoints(Tier2Base):
 
     def test_pass_gate_refused_while_held_and_never_changes_stage(self):
         av.set_stage(self.athlete, 2, actor=self.therapist)
-        av.place_hold(self.athlete, role='system')
+        # Step 8: an owned feedback hold, released with every A s1_13 field.
+        from strength_app.rtp.models import HoldRecord
+        from strength_app.tests.test_step8_return_lane import full_release
+        av.place_hold(self.athlete, role='system', reason='session_feedback',
+                      kind=HoldRecord.FEEDBACK, rule_id='S9')
         self.assertFalse(self.cp.pass_gate(self.point, actor=self.therapist))
-        av.lift_hold(self.athlete, actor=self.therapist)
+        av.lift_hold(self.athlete, actor=self.therapist, release=full_release(self.therapist))
         self.assertTrue(self.cp.pass_gate(self.point, actor=self.therapist))
         self.assertEqual(AvailabilityStatus.objects.get(patient=self.athlete).stage_number, 2)
 
