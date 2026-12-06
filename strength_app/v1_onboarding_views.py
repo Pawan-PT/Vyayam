@@ -1199,28 +1199,53 @@ def _log_red_flag_change(patient, old_flags, new_flags, old_stop, new_stop):
         )
 
 
-def _open_red_holds_for(patient, abs_stops):
+def _open_red_holds_for(patient, abs_stops, heart_yes=()):
     """Step 6a. Open one red HoldRecord per ticked absolute-stop key, and (fix 1)
-    per doctor-lane red-flag key from back_lane.doctor_keys (rule E-O2), then try one E-O2 referral per new record. The hold never waits on
-    the referral. Returns True when any red or heart record is open.
-    chest_pain_exertion and recent_cardiac_event are kind red here; step 7
-    moves them to kind heart."""
+    per doctor-lane red-flag key from back_lane.doctor_keys (rule E-O2), then try
+    one E-O2 referral for the new records. The hold never waits on the referral.
+    Step 7: the heart keys (red_triggers.ONBOARDING_HEART_KEYS) and each "yes"
+    to a heart-screen question (heart_yes, red_triggers.HEART_QUESTIONS keys)
+    open kind=heart records with the rule id, then one referral per router.
+    Returns True when any red or heart record is open."""
+    from . import red_triggers as rt
     from .rtp import availability as av
     from .rtp import referral
+    from .rtp.models import HoldRecord
     from .youth import youth_block
     if youth_block(patient):
         return False
     known = {**dict(ABSOLUTE_STOP_OPTIONS), **dict(RED_FLAG_OPTIONS)}
-    new_keys = []
+    heart_rule = {k: r for k, r, _ in rt.HEART_QUESTIONS}
+    new_keys, heart_new = [], {}
     for key in dict.fromkeys(abs_stops):
+        if key in rt.ONBOARDING_HEART_KEYS:
+            rule = rt.ONBOARDING_HEART_KEYS[key]
+            if av.place_red_hold(patient, key, rule_id=rule, kind=HoldRecord.HEART):
+                heart_new.setdefault(rt.heart_router(rule), []).append(rule)
+            continue
         source = key if key in known else 'unknown_key'
         if av.place_red_hold(patient, source, rule_id='E-O2'):
             new_keys.append(key)
+    for key in dict.fromkeys(heart_yes):
+        if key in heart_rule:
+            rule = heart_rule[key]
+            if av.place_red_hold(patient, 'onb:' + key, rule_id=rule, kind=HoldRecord.HEART):
+                heart_new.setdefault(rt.heart_router(rule), []).append(rule)
     if new_keys:  # one referral per answer that opened new red records
         # shortcut: urgency reuses the DA-C6 urgent list; a clinician signs it later.
         referral.refer_red(patient, 'urgent' if any(k in URGENT_STOP_IDS for k in new_keys)
                            else 'routine')
+    for route, rules in heart_new.items():
+        urgent = any(rt.rule_urgency(r) == 'urgent' for r in rules) or any(
+            k in URGENT_STOP_IDS for k in abs_stops if k in rt.ONBOARDING_HEART_KEYS)
+        referral.refer_red(patient, 'urgent' if urgent else 'routine', rule_ids=rules,
+                           router=route)
     return av.open_red_holds(patient).exists()
+
+def _heart_questions():
+    """Step 7: (key, text) for the onboarding heart screen."""
+    from . import red_triggers as rt
+    return [(k, q) for k, _, q in rt.HEART_QUESTIONS]
 
 
 def _open_red_sources(patient):
@@ -1253,6 +1278,7 @@ def onboarding_red_flags(request):
                 return render(request, 'strength_app/onboarding_red_flags.html', {
                     'patient': patient,
                     'red_flag_options': RED_FLAG_OPTIONS,
+                    'heart_questions': _heart_questions(),
                     'absolute_stop_options': ABSOLUTE_STOP_OPTIONS,
                     'stopped': False,
                     'clear_confirmation_required': True,
@@ -1292,11 +1318,14 @@ def onboarding_red_flags(request):
         # it. A youth is already red via youth_block: no record of any kind.
         # Fix 1: doctor-lane red-flag keys are red stops too (E-O2, E-O3).
         from .back_lane import doctor_keys
-        red_open = _open_red_holds_for(patient, list(abs_stops) + doctor_keys(red_flags))
+        from . import red_triggers as _rt
+        heart_yes = [k for k, _, _ in _rt.HEART_QUESTIONS if request.POST.get(k) == 'yes']
+        red_open = _open_red_holds_for(patient, list(abs_stops) + doctor_keys(red_flags),
+                                       heart_yes)
         # The stop card stays for absolute stops (doctor-lane users continue
         # onboarding as before and are stopped by decide()).
         stop_card = patient.absolute_stop or bool(
-            red_open and _open_red_sources(patient) & set(dict(ABSOLUTE_STOP_OPTIONS)))
+            red_open and _open_red_sources(patient) & (set(dict(ABSOLUTE_STOP_OPTIONS)) | {'onb:' + k for k, _ in _heart_questions()}))
 
         # Step 3b (E-O4): a self-reported injury tells the treating
         # therapist now, not only when the user next opens a session.
@@ -1313,6 +1342,7 @@ def onboarding_red_flags(request):
             return render(request, 'strength_app/onboarding_red_flags.html', {
                 'patient': patient,
                 'red_flag_options': RED_FLAG_OPTIONS,
+                'heart_questions': _heart_questions(),
                 'absolute_stop_options': ABSOLUTE_STOP_OPTIONS,
                 'stopped': True,
                 'stop_text': ABSOLUTE_STOP_DEFAULT,
@@ -1329,6 +1359,7 @@ def onboarding_red_flags(request):
     return render(request, 'strength_app/onboarding_red_flags.html', {
         'patient': patient,
         'red_flag_options': RED_FLAG_OPTIONS,
+        'heart_questions': _heart_questions(),
         'absolute_stop_options': ABSOLUTE_STOP_OPTIONS,
         'stopped': False,
         'step': 8,

@@ -264,3 +264,27 @@ Before every session start an adult answers these yes/no questions (rules E-F2, 
 | JSON refusal, no check yet | "Please answer the safety questions first." |
 
 UNRESOLVED -- HUMAN REVIEW: how long a follow-up after a head knock is asked (s4_04 "last days"); whether 112 is the right number for every club location.
+
+## Build step 7 - heart screening, doctor-only heart holds (2026-12; fix 1)
+
+The pre-session check and the onboarding health screen ask these heart questions (rules E-H1 to E-H6, E-A5, A s4_10). Fix 1: each rule's questions ask every item in its trigger with no added limit; a rule may have several questions. A yes opens a kind=heart hold that no one can release in the app (E-C14 UNRESOLVED), then a doctor referral or an audited denial. A question may use a condition word its own trigger names (asthma; heart muscle disease for cardiomyopathy), because the athlete reports a condition they know. What the app says when it refers (hold note, referral, therapist alert, stop page) names no diagnosis or tissue (A s5_25). No heart rule shows an emergency line (s4_01 is parked: observer-only). Review before release:
+
+| Where | Words |
+|---|---|
+| Onboarding section heading | "Heart and breathing check" |
+| Heart question, E-H1 (pre-session check and onboarding) | "When you exercise, have you ever fainted, or had chest pain or unusual breathlessness?" |
+| Heart question, E-H1 (pre-session check and onboarding) | "Have you ever fainted without knowing why?" |
+| Heart question, E-H1 (pre-session check and onboarding) | "Do you ever feel your heart racing, pounding or skipping, at any time?" |
+| Heart question, E-H1 (pre-session check and onboarding) | "Has a parent, brother, sister or child of yours died suddenly before age 50?" |
+| Heart question, E-H1 (pre-session check and onboarding) | "Have you, or anyone in your family, been told of a heart problem that runs in families?" |
+| Heart question, E-H2 (pre-session check and onboarding) | "Have you fainted or passed out during exercise?" |
+| Heart question, E-H3 (pre-session check and onboarding) | "Have you fainted or passed out just after exercise?" |
+| Heart question, E-H4 (pre-session check and onboarding) | "During or after a session, have you had new chest discomfort, felt faint or nearly fainted, had a racing or skipping heartbeat, or been unusually short of breath?" |
+| Heart question, E-H5 (pre-session check and onboarding) | "Do you have a fever, or a chest infection, today?" |
+| Heart question, E-H6 (pre-session check and onboarding) | "Has anyone in your family died suddenly?" |
+| Heart question, E-H6 (pre-session check and onboarding) | "Has anyone in your family been told they have a heart muscle disease (cardiomyopathy)?" |
+| Heart question, E-H6 (pre-session check and onboarding) | "Have you been told you have a heart muscle disease (cardiomyopathy)?" |
+| Heart question, E-A5 (pre-session check and onboarding) | "Do you have asthma, or a heart or lung condition?" |
+| Heart question, s4_10 (pre-session check and onboarding) | "Since a recent infection or illness, do you get chest pain, breathlessness, a pounding or racing heartbeat, or feel faint, at rest or when you exercise?" |
+
+UNRESOLVED -- HUMAN REVIEW: the E-H6 "young" age limit (asked of every adult); the s4_10 "recent" infection window; referral urgency for E-H rules (routine; the rules set none).

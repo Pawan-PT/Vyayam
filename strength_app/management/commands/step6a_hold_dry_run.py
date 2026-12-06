@@ -1,4 +1,6 @@
 """Build step 6a (round5_review #9): forward only. Read-only dry run.
+Step 7 adds the heart counts (red heart-key records, stored heart answers
+with no heart hold). It still writes nothing.
 
 Counts users whose OLD rows would change if the step 6a rules were applied
 backwards. Step 6a itself changes no old row: a hold record opens only on a
@@ -38,7 +40,23 @@ def counts():
                       .values_list('patient_id', flat=True))
     with_any_record = set(HoldRecord.objects.filter(closed_at__isnull=True)
                           .values_list('patient_id', flat=True))
+    # Step 7 (forward only): heart answers stored before step 7.
+    from strength_app.red_triggers import ONBOARDING_HEART_KEYS
+    from strength_app.v1_onboarding_views import ABSOLUTE_STOP_OPTIONS
+    heart_labels = [label for key, label in ABSOLUTE_STOP_OPTIONS if key in ONBOARDING_HEART_KEYS]
+    red_heart_keys = set(HoldRecord.objects.filter(
+        closed_at__isnull=True, kind=HoldRecord.RED, source__in=list(ONBOARDING_HEART_KEYS))
+        .values_list('patient_id', flat=True))
+    open_heart = set(HoldRecord.objects.filter(closed_at__isnull=True, kind=HoldRecord.HEART)
+                     .values_list('patient_id', flat=True))
+    heart_answer = {pk for pk, reason in PatientProfile.objects.filter(absolute_stop=True)
+                    .values_list('pk', 'absolute_stop_reason')
+                    if any(label in (reason or '') for label in heart_labels)}
+    heart_change = red_heart_keys | (heart_answer - open_heart)
     return {
+        'heart_red_records_would_become_heart': len(red_heart_keys),
+        'heart_stop_answer_without_heart_hold': len(heart_answer - open_heart),
+        'users_would_change_step7': len(heart_change),
         'absolute_stop_without_red_hold': len(stop_ids - open_red),
         'self_cleared_stop_would_stop_again': len(self_cleared - open_red),
         'medical_hold_without_record': len(legacy_hold - with_any_record),

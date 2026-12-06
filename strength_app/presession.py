@@ -110,21 +110,25 @@ def _safe_next(request, value):
 
 
 def record_yes(patient, yes_keys):
-    """Open one red hold per "yes" (rule id, source 'pre:<key>') and one
-    referral for the new ones. Returns the rule ids that opened a new hold.
-    The holds never wait on the referral."""
+    """Open one hold per "yes" (rule id, source 'pre:<key>'): kind red for a
+    6b question, kind heart for a step 7 heart question. Then one referral per
+    router for the new ones (6b: E-O2; heart: the rule's own router). Returns
+    the rule ids that opened a new hold. The holds never wait on the referral."""
     from .rtp import availability as av
     from .rtp import referral
-    rules = {k: r for k, r, _ in rt.QUESTIONS}
-    new_rules = []
+    from .rtp.models import HoldRecord
+    meta = {k: (r, kind) for k, r, _, kind in rt.all_questions()}
+    by_router = {}
     for key in yes_keys:
-        if av.place_red_hold(patient, SOURCE_PREFIX + key, rule_id=rules[key]):
-            new_rules.append(rules[key])
-    if new_rules:
-        urgency = 'urgent' if any(rt.rule_urgency(r) == 'urgent' for r in new_rules) else 'routine'
-        referral.refer_red(patient, urgency, rule_ids=new_rules)
-    return new_rules
-
+        rule, kind = meta[key]
+        hold_kind = HoldRecord.HEART if kind == 'heart' else HoldRecord.RED
+        if av.place_red_hold(patient, SOURCE_PREFIX + key, rule_id=rule, kind=hold_kind):
+            route = rt.heart_router(rule) if kind == 'heart' else 'E-O2'
+            by_router.setdefault(route, []).append(rule)
+    for route, rules in by_router.items():
+        urgency = 'urgent' if any(rt.rule_urgency(r) == 'urgent' for r in rules) else 'routine'
+        referral.refer_red(patient, urgency, rule_ids=rules, router=route)
+    return [r for rules in by_router.values() for r in rules]
 
 def _refuse_return(patient):
     """s4_23: a held athlete asking to resume after a head knock is refused."""
@@ -160,7 +164,7 @@ def presession_check(request):
             if yes:
                 use_up(request)
                 record_yes(patient, yes)
-                rules = {k: r for k, r, _ in rt.QUESTIONS}
+                rules = {k: r for k, r, _, _ in rt.all_questions()}
                 return _stopped(request, patient,
                                 rt.emergency_text([rules[k] for k in yes]))
             from .rtp import audit
@@ -169,7 +173,7 @@ def presession_check(request):
             grant(request, patient)
             return redirect(nxt)
     return render(request, 'strength_app/presession_check.html', {
-        'patient': patient, 'questions': [(k, q) for k, _, q in rt.QUESTIONS],
+        'patient': patient, 'questions': [(k, q) for k, _, q, _ in rt.all_questions()],
         'answers': answers, 'errors': errors, 'next': nxt,
     })
 
