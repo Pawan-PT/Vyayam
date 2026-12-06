@@ -15,7 +15,7 @@ from django.conf import settings
 
 from . import audit, config
 from .models import (AvailabilityStatus, ClearanceRecord, CoachTherapistLink, DoctorProfile,
-                     InjuryEpisode)
+                     HoldRecord, InjuryEpisode)
 
 AVAILABLE, MODIFIED, REHAB_STAGE, RESTRICTED = 'available', 'modified', 'rehab_stage', 'restricted'
 MEDICAL_HOLD = 'medical hold'
@@ -116,12 +116,34 @@ def _get_or_create(patient):
     return row
 
 
-def place_hold(patient, *, actor=None, role=SYSTEM, reason=''):
-    """Any known role may place a hold. Never touches the stage number."""
+def open_red_holds(patient):
+    """Step 6a: open red or heart hold records. No role can lift these."""
+    return HoldRecord.objects.filter(patient=patient, closed_at__isnull=True,
+                                     kind__in=HoldRecord.NO_LIFT_KINDS)
+
+
+def _open_record(patient, kind, rule_id, source):
+    """One open record per kind and source. Returns (record, created)."""
+    rec = HoldRecord.objects.filter(patient=patient, kind=kind, source=source,
+                                    closed_at__isnull=True).first()
+    if rec is not None:
+        return rec, False
+    return HoldRecord.objects.create(patient=patient, kind=kind, rule_id=rule_id,
+                                     source=str(source)[:60]), True
+
+
+def place_hold(patient, *, actor=None, role=SYSTEM, reason='', kind=None, rule_id='',
+               source=''):
+    """Any known role may place a hold. Never touches the stage number.
+    Step 6a: with a kind, the app ('system') also opens a HoldRecord."""
     if role != SYSTEM:
         role = resolve_role(actor, patient)
         if role is None:
             return _deny('place_hold', actor, None, patient, 'no_link')
+    if kind is not None:
+        if role != SYSTEM:
+            return _deny('place_hold', actor, role, patient, 'record_system_only', kind=kind)
+        _open_record(patient, kind, rule_id, source or reason)
     row = _get_or_create(patient)
     newly_held = not row.medical_hold
     if newly_held:
@@ -137,11 +159,27 @@ def place_hold(patient, *, actor=None, role=SYSTEM, reason=''):
     return True
 
 
+def place_red_hold(patient, source, rule_id='E-O2'):
+    """Step 6a: an absolute stop or red flag. The app places it whatever
+    RTP_ENABLED says. Returns True when a new red record was opened."""
+    created = not HoldRecord.objects.filter(
+        patient=patient, kind=HoldRecord.RED, source=source, closed_at__isnull=True).exists()
+    place_hold(patient, role=SYSTEM, reason='red_flag', kind=HoldRecord.RED,
+               rule_id=rule_id, source=source)
+    return created
+
+
 def lift_hold(patient, *, actor, role=None):
-    """Therapist only."""
+    """Therapist only. Step 6a: refused for every role while a red or heart
+    record is open (doctor-only clearance is UNRESOLVED, E-C14 / E-C23)."""
     role = _role_for(actor, patient, role)
+    if open_red_holds(patient).exists():
+        return _deny('lift_hold', actor, role, patient, 'red_or_heart_hold')
     if role != THERAPIST:
         return _deny('lift_hold', actor, role, patient, 'therapist_only')
+    from django.utils import timezone
+    HoldRecord.objects.filter(patient=patient, closed_at__isnull=True,
+                              kind=HoldRecord.FEEDBACK).update(closed_at=timezone.now())
     row = _get_or_create(patient)
     row.medical_hold = False
     row.save(update_fields=['medical_hold', 'updated_at'])
@@ -267,9 +305,11 @@ def apply_feedback_hold(patient, feedback):
     if not enabled():
         return False
     if feedback_triggers_hold(patient, feedback):
-        return place_hold(patient, role=SYSTEM, reason='session_feedback')
+        return place_hold(patient, role=SYSTEM, reason='session_feedback',
+                          kind=HoldRecord.FEEDBACK, rule_id='S9')
     if feedback_is_worse(patient, feedback):
-        return place_hold(patient, role=SYSTEM, reason='worse_feedback')
+        return place_hold(patient, role=SYSTEM, reason='worse_feedback',
+                          kind=HoldRecord.FEEDBACK, rule_id='S11')
     return False
 
 

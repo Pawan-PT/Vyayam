@@ -284,6 +284,18 @@ class ReferralRecordAdmin(_ReadOnlyAdmin):
     search_fields = ['patient__name', 'patient__patient_id', 'doctor__name']
 
 
+# --- Build step 6a: hold records (read-only; no admin release) -------------------
+from .rtp.models import HoldRecord  # noqa: E402
+
+
+@admin.register(HoldRecord)
+class HoldRecordAdmin(_ReadOnlyAdmin):
+    """Written by strength_app/rtp/availability.py only. Read-only here, so the
+    admin can never close a red or heart hold."""
+    list_display = ['opened_at', 'patient', 'kind', 'rule_id', 'scope', 'closed_at']
+    list_filter = ['kind', 'scope']
+
+
 # --- Build step 2: guardian consent (pending / withdrawn only) -------------------
 from .rtp.models import GuardianConsent, GuardianNoticeRoute  # noqa: E402
 

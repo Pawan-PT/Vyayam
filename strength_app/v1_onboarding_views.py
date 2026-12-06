@@ -1174,7 +1174,7 @@ def _log_red_flag_change(patient, old_flags, new_flags, old_stop, new_stop):
 
     # Surface the clear to linked professionals (best-effort enrichment —
     # the audit event above is the durable record).
-    stamp = f"\n[FLAGGED {date.today()}] Patient cleared absolute stop on {date.today()} (self-service)."
+    stamp = f"\n[FLAGGED {date.today()}] Patient unticked an absolute stop answer on {date.today()} (self-service). Training stays paused: the red hold stays open."
     try:
         for link in CoachPatientLink.objects.filter(patient=patient, is_active=True):
             link.notes = (link.notes or '') + stamp
@@ -1188,15 +1188,44 @@ def _log_red_flag_change(patient, old_flags, new_flags, old_stop, new_stop):
                 # R2-T2: reviewable alert alongside the note stamp
                 Alert.objects.create(
                     link=tlink, alert_type='red_flag',
-                    message='Patient cleared their absolute-stop flag '
-                            '(self-service). Review the audit trail before '
-                            'their next session.',
+                    message='Patient unticked an absolute-stop answer '
+                            '(self-service). Training stays paused and the '
+                            'red hold stays open. Review the audit trail.',
                 )
     except Exception:
         logging.getLogger(__name__).warning(
             'Could not append stop-clear note to professional links for %s',
             patient.patient_id, exc_info=True,
         )
+
+
+def _open_red_holds_for(patient, abs_stops):
+    """Step 6a. Open one red HoldRecord per ticked absolute-stop key (rule
+    E-O2), then try one E-O2 referral per new record. The hold never waits on
+    the referral. Returns True when any red or heart record is open.
+    chest_pain_exertion and recent_cardiac_event are kind red here; step 7
+    moves them to kind heart."""
+    from .rtp import availability as av
+    from .rtp import referral
+    from .youth import youth_block
+    if youth_block(patient):
+        return False
+    known = dict(ABSOLUTE_STOP_OPTIONS)
+    new_keys = []
+    for key in dict.fromkeys(abs_stops):
+        source = key if key in known else 'unknown_key'
+        if av.place_red_hold(patient, source, rule_id='E-O2'):
+            new_keys.append(key)
+    if new_keys:  # one referral per answer that opened new red records
+        # shortcut: urgency reuses the DA-C6 urgent list; a clinician signs it later.
+        referral.refer_red(patient, 'urgent' if any(k in URGENT_STOP_IDS for k in new_keys)
+                           else 'routine')
+    return av.open_red_holds(patient).exists()
+
+
+def _open_red_sources(patient):
+    from .rtp import availability as av
+    return set(av.open_red_holds(patient).values_list('source', flat=True))
 
 
 def onboarding_red_flags(request):
@@ -1258,6 +1287,11 @@ def onboarding_red_flags(request):
 
         _log_red_flag_change(patient, old_flags, red_flags, old_stop, new_stop)
 
+        # Step 6a (round5_review #5, #7, #8): every ticked absolute-stop key
+        # opens a red hold whatever RTP_ENABLED says. An untick never closes
+        # it. A youth is already red via youth_block: no record of any kind.
+        red_open = _open_red_holds_for(patient, abs_stops)
+
         # Step 3b (E-O4): a self-reported injury tells the treating
         # therapist now, not only when the user next opens a session.
         from .back_lane import notify_therapist
@@ -1268,15 +1302,18 @@ def onboarding_red_flags(request):
                 'back-lane handoff alert failed for %s', patient.patient_id,
                 exc_info=True)
 
-        if patient.absolute_stop:
+        if patient.absolute_stop or red_open:
+            from .safety_arbiter import ABSOLUTE_STOP_DEFAULT
             return render(request, 'strength_app/onboarding_red_flags.html', {
                 'patient': patient,
                 'red_flag_options': RED_FLAG_OPTIONS,
                 'absolute_stop_options': ABSOLUTE_STOP_OPTIONS,
                 'stopped': True,
+                'stop_text': ABSOLUTE_STOP_DEFAULT,
                 # DA-C6: emergency-pattern symptoms escalate the stop copy
                 # to "seek urgent medical care" (stronger than clearance).
-                'urgent_stop': any(s in URGENT_STOP_IDS for s in abs_stops),
+                'urgent_stop': any(s in URGENT_STOP_IDS for s in abs_stops) or (
+                    red_open and _open_red_sources(patient) & URGENT_STOP_IDS),
                 'step': 8,
                 'total': _total_steps(patient if 'patient' in locals() else None),
             })

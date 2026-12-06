@@ -64,6 +64,35 @@ def create(patient, doctor, rule_id, urgency, *, actor=None, role=av.SYSTEM,
     return row
 
 
+def linked_doctor(patient):
+    """Step 6a (conductor ruling): the doctor on THIS athlete's newest referral,
+    if still active. No other link exists; never another athlete's doctor."""
+    newest = (ReferralRecord.objects.filter(patient=patient)
+              .select_related('doctor').order_by('-created_at', '-id').first())
+    return newest.doctor if newest is not None else None
+
+
+def refer_red(patient, urgency):
+    """Step 6a: an E-O2 referral after a red hold opens. Never raises and never
+    touches the hold, which stands whatever happens here. source_note carries
+    the rule id only: the trigger key stays in the HoldRecord (A s5_25)."""
+    try:
+        doctor = linked_doctor(patient)
+        if doctor is None:
+            return _deny('referral_create', None, av.SYSTEM, patient, 'no_linked_doctor',
+                         rule_id='E-O2')
+        from django.db import transaction
+        with transaction.atomic():  # a failure here cannot undo the hold
+            return create(patient, doctor, 'E-O2', urgency, source_note='E-O2')
+    except Exception as exc:  # the hold must stand; record why no referral
+        try:
+            _deny('referral_create', None, av.SYSTEM, patient, 'error',
+                  error=type(exc).__name__, rule_id='E-O2')
+        except Exception:
+            pass
+        return None
+
+
 def for_doctor(doctor):
     """The only referrals a doctor may see: their own."""
     if not isinstance(doctor, DoctorProfile) or not doctor.is_active:

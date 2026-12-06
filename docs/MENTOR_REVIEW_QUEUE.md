@@ -216,3 +216,23 @@ reason (A s5_25). Review before release:
 |---|---|
 | Therapist alert, hold lane | "Patient reported pain or an injury in the app: <body area(s)>. Their training is paused by a hold. A plan you publish will not run until the hold is cleared." |
 | Youth block + injury key (stop_reason, after the youth text) | "You told us about an injury or pain. Please see a registered physiotherapist or doctor before you train." |
+
+## Build step 6a - red hold record, no self-clear, doctor stop text (2026-12)
+
+An absolute-stop answer now opens a red hold that an untick cannot close. The
+athlete never sees the stored option labels (they can name a diagnosis), only
+the doctor text below. Therapist texts name no answer, key, diagnosis or body
+part (A s5_25). Review before release:
+
+| Where | Words |
+|---|---|
+| Absolute stop or red hold (stop_reason, safety_arbiter.py ABSOLUTE_STOP_DEFAULT; also the onboarding stop card) | "One of your answers means you need to see a doctor before you train. The app will not show a plan for now." |
+| Onboarding stop card heading and line (non-urgent) | "Please See a Doctor First" / "Please see a doctor before you start training." |
+| Onboarding stop card footer | "This is for your safety. Training stays paused - your data is saved." |
+| Onboarding change-answer box | "You are changing a safety answer" / "You earlier gave an answer that means you need to see a doctor before training. Changing it is recorded, and your coach or therapist (if you have one) will be told. Training stays paused after this change." / "I understand. Please record my changed answer." |
+| Therapist alert and link note after an untick | "Patient unticked an absolute-stop answer (self-service). Training stays paused and the red hold stays open. Review the audit trail." |
+| Therapist hold notice, red hold (rtp/notify.py, RTP on) | "Training paused for <name>. A safety answer needs a doctor first." |
+
+Not changed here: the onboarding question labels themselves (the athlete
+reads them to answer). UNRESOLVED -- HUMAN REVIEW: whether those question
+labels may keep diagnosis words such as "cancer" or "epilepsy".

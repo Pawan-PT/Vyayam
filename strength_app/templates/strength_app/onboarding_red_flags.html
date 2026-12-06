@@ -24,13 +24,14 @@
     <h3 class="font-extrabold text-xl text-white mb-2">Please Stop and Seek Urgent Medical Care Before Training</h3>
     <p class="text-white/90 text-sm mb-4 leading-relaxed">One or more of the symptoms you selected needs prompt medical attention. Please stop and seek urgent medical care before training — contact your doctor or go to an urgent-care service today.</p>
     {% else %}
-    <h3 class="font-extrabold text-xl text-white mb-2">Please Consult Your Clinician First</h3>
-    <p class="text-white/90 text-sm mb-4 leading-relaxed">Based on your reported condition(s), we recommend speaking with your doctor or physiotherapist before starting an exercise programme.</p>
+    <h3 class="font-extrabold text-xl text-white mb-2">Please See a Doctor First</h3>
+    <p class="text-white/90 text-sm mb-4 leading-relaxed">Please see a doctor before you start training.</p>
     {% endif %}
+    {# Step 6a: the stored option labels are never shown (A s5_25). #}
     <div class="bg-white/15 rounded-lg px-4 py-3 mb-4 text-left">
-      <span class="text-white/90 text-sm"><strong class="text-white">Flagged:</strong> {{ patient.absolute_stop_reason }}</span>
+      <span class="text-white/90 text-sm">{{ stop_text }}</span>
     </div>
-    <p class="text-white/75 text-xs mb-5 leading-relaxed">This is a precautionary measure for your safety. Once you have medical clearance, return and complete your assessment — your data is saved.</p>
+    <p class="text-white/75 text-xs mb-5 leading-relaxed">This is for your safety. Training stays paused — your data is saved.</p>
     <a href="{% url 'dashboard' %}"
        class="inline-flex items-center gap-2 px-6 py-3 bg-white text-error font-bold rounded-xl no-underline">
       <i class="fas fa-home"></i>Return to Dashboard
@@ -81,17 +82,17 @@
       <!-- DA-C5: clearing an absolute stop needs explicit confirmation -->
       <div class="bg-error-container/40 border-2 border-error rounded-lg p-4">
         <p class="text-sm font-bold text-error mb-2">
-          <i class="fas fa-exclamation-triangle me-1"></i>You are removing a safety stop
+          <i class="fas fa-exclamation-triangle me-1"></i>You are changing a safety answer
         </p>
         <p class="text-sm text-on-surface mb-3">
-          You previously reported a condition that required medical clearance before training.
-          To remove it, please confirm below. This change is recorded, and your
-          coach or therapist (if you have one) will be notified.
+          You earlier gave an answer that means you need to see a doctor before training.
+          Changing it is recorded, and your coach or therapist (if you have one) will
+          be told. Training stays paused after this change.
         </p>
         <label class="flex items-start gap-3 cursor-pointer">
           <input type="checkbox" name="confirm_stop_clear" value="1" class="mt-0.5 flex-shrink-0" style="accent-color:#ba1a1a;">
           <span class="text-sm font-medium text-on-surface">
-            I confirm my situation has changed / I have medical clearance to train.
+            I understand. Please record my changed answer.
           </span>
         </label>
       </div>

@@ -21,6 +21,8 @@ log = logging.getLogger(__name__)
 HOLD_BODIES = {
     'session_feedback': 'Training paused for {name}. Their latest session answers set off a hold.',
     'worse_feedback': 'Training paused for {name}. Their answers got worse since the last session.',
+    # Step 6a: names no answer, key, diagnosis or body part (A s5_25).
+    'red_flag': 'Training paused for {name}. A safety answer needs a doctor first.',
 }
 HOLD_BODY_DEFAULT = 'Training paused for {name}. A hold was placed.'
 

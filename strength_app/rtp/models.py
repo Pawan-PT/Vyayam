@@ -71,8 +71,52 @@ class AvailabilityStatus(models.Model):
     restrictions = models.JSONField(default=list, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    def save(self, *args, **kwargs):
+        # Step 6a: medical_hold stays true while any hold record is open.
+        if self.pk and not self.medical_hold and HoldRecord.objects.filter(
+                patient_id=self.patient_id, closed_at__isnull=True).exists():
+            self.medical_hold = True
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"{self.patient_id}: {'medical_hold' if self.medical_hold else self.base_status}"
+
+
+class HoldRecord(models.Model):
+    """Build step 6a (round5_review #7). One open record per reason a hold is set.
+    Written only by strength_app/rtp/availability.py. AvailabilityStatus.medical_hold
+    stays true while any record is open. Red and heart records are never closed in
+    the app (E-C14, E-C23 UNRESOLVED -- HUMAN REVIEW): lift_hold refuses them for
+    every role. Step 7 moves the heart keys to kind heart."""
+    RED, HEART, FEEDBACK = 'red', 'heart', 'feedback'
+    KIND_CHOICES = [(RED, 'Red'), (HEART, 'Heart'), (FEEDBACK, 'Feedback')]
+    NO_LIFT_KINDS = (RED, HEART)
+    ALL_TRAINING = 'all_training'
+    SCOPE_CHOICES = [(ALL_TRAINING, 'All training')]
+
+    patient = models.ForeignKey('strength_app.PatientProfile', on_delete=models.PROTECT,
+                                related_name='hold_records')
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES)
+    rule_id = models.CharField(max_length=12)
+    source = models.CharField(max_length=60)  # trigger key or event code, never a label
+    scope = models.CharField(max_length=20, choices=SCOPE_CHOICES, default=ALL_TRAINING)
+    opened_at = models.DateTimeField(auto_now_add=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-opened_at', '-id']
+        # Closed in the database too, so queryset update() cannot close one.
+        constraints = [models.CheckConstraint(
+            check=~models.Q(kind__in=['red', 'heart'], closed_at__isnull=False),
+            name='holdrecord_red_heart_never_closed')]
+
+    def save(self, *args, **kwargs):
+        if self.kind in self.NO_LIFT_KINDS and self.closed_at is not None:
+            raise ValidationError('A red or heart hold cannot be closed in the app.')
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.patient_id} {self.kind} {self.source} {'closed' if self.closed_at else 'open'}"
 
 
 class RehabPathway(models.Model):

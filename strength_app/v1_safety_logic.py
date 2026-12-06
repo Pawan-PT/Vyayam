@@ -15,7 +15,11 @@ from datetime import date, timedelta
 
 def check_absolute_stop(patient):
     """Return True if the patient has an absolute stop flag — no exercise at all."""
-    return bool(patient.absolute_stop)
+    if patient.absolute_stop:
+        return True
+    # Step 6a: an open red or heart hold survives an untick.
+    from .rtp.availability import open_red_holds
+    return getattr(patient, 'pk', None) is not None and open_red_holds(patient).exists()
 
 
 # ============================================================================
