@@ -167,6 +167,30 @@ def stopped_session(patient, stop):
     }
 
 
+# Step 9 fix 1 (step9_review #2): views that guard red, hold or back
+# (safety_arbiter.stops or back_lane.stop_response) but do not stop an
+# outdoor athlete's whole page on a red AQI day, with the reason. Every other
+# such view guards air too; a test derives the set from the source.
+AIR_GUARD_EXCEPTIONS = {
+    '_get_or_refresh_session_data': 'helper, not a view; it guards air for the session pages',
+    'football_assessment': 'test list page; each pitch test is stopped on its own page',
+    'football_assessment_execute': 'stops the pitch tests only (PITCH_TEST_IDS); other tests are assessment',
+    'football_save_test_result': 'stops the pitch tests only (PITCH_TEST_IDS); other tests are assessment',
+    'football_assessment_results': 'results page; no training',
+    'football_nordic_camera_test': 'not a pitch test; assessment, not a training session',
+    'onboarding_strength_test': 'onboarding assessment, not a training session',
+    'onboarding_strength_test_execute': 'onboarding assessment, not a training session',
+    'onboarding_save_test_result': 'onboarding assessment, not a training session',
+    'onboarding_asymmetry': 'onboarding assessment, not a training session',
+    'onboarding_complete': 'onboarding end page; no training',
+    'gate_testing': 'gate test (assessment), not a training session',
+    'execute_gate_test': 'gate test (assessment), not a training session',
+    'save_gate_test_result': 'gate test (assessment), not a training session',
+    'gate_test_results': 'gate test results; no training',
+    'generate_report': 'progress report; no training',
+}
+
+
 def stop_response(request, patient, pitch=False, as_json=False):
     """None, or the page (or JSON refusal) for a red AQI day. Callers run
     back_lane.stop_response first, so red, hold and back win."""

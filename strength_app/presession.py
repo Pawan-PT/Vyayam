@@ -58,7 +58,8 @@ THERAPIST_ROUTES = frozenset({
     'therapist_session_complete',
 })
 # Step 9: app session writes refused for an outdoor athlete on a red AQI day.
-# Post-session feedback stays open so a pain report is never refused.
+# Post-session feedback is not listed: the view itself writes only results saved
+# before the red reading (with their pain) and otherwise writes nothing (fix 1).
 AIR_WRITE_ROUTES = WRITE_ROUTES - THERAPIST_ROUTES - {'v1_post_session_feedback'}
 
 
