@@ -24,7 +24,7 @@ from strength_app.models import (
 )
 from strength_app.rtp.config import ATHLETE_HOLD_TEXT
 from strength_app.rtp.models import AvailabilityStatus
-from strength_app.tests.test_step3a_back_lane import login, make_link, make_patient
+from strength_app.tests.test_step3a_back_lane import login, make_link, make_patient, pass_presession
 from strength_app.utils import generate_prescription
 from strength_app.v1_prescription_engine import generate_v1_session
 from strength_app.youth import YOUTH_BLOCK_TEXT, YOUTH_REFERRAL_TEXT
@@ -125,6 +125,7 @@ class ArbiterBase:
         d = sa.decide(p)
         self.assertEqual((d['lane'], d['back_lane']['therapist_plan']), (sa.BACK, True))
         login(self.client, p)
+        pass_presession(self.client)  # step 6b
         self.assertEqual(self.client.get(reverse('therapist_session_today')).status_code, 200)
         r = self.client.get(reverse('v1_dashboard'))
         self.assertEqual(r.get('Location'), reverse('therapist_session_today'))
@@ -195,6 +196,7 @@ class ArbiterBase:
         for change in ('flag', 'hold', 'absolute'):
             p = make_patient(_pid('C'))
             login(self.client, p)
+            pass_presession(self.client)  # step 6b
             self.client.get(reverse('v1_session_overview'))
             self.assertTrue(self.client.session['v1_session']['working_sets'], change)
             if change == 'flag':
@@ -235,6 +237,7 @@ class ArbiterBase:
         self.client.get(reverse('v1_session_overview'))
         self.assertEqual(self.client.session['v1_session']['status'], 'stopped')
         AvailabilityStatus.objects.filter(patient=p).update(medical_hold=False)
+        pass_presession(self.client)  # step 6b
         self.client.get(reverse('v1_session_overview'))  # green demo still works
         self.assertEqual(self.client.session['v1_session']['meta']['patient_name'], p.name)
         self.assertTrue(self.client.session['v1_session']['working_sets'])

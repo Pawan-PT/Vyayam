@@ -39,6 +39,8 @@ class TestR5EndToEndAcceptance(TestCase):
         call_command('seed_therapist_demo', stdout=StringIO())
         self.client.post(reverse('patient_login'),
                          {'phone': '9000000001', 'password': 'patient'})
+        from strength_app.tests.test_step3a_back_lane import pass_presession
+        pass_presession(self.client)  # step 6b
         self.client.post(reverse('therapist_session_start'))
 
     def post_json(self, url_name, idx, payload):

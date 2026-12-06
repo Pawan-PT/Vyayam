@@ -4,6 +4,7 @@ visible on EVERY patient surface: the today list, the guided screen, and
 (the C2 gap) the camera screen, always as escaped HTML.
 """
 
+from strength_app.tests.test_step3a_back_lane import pass_presession  # step 6b
 from io import StringIO
 
 from django.contrib.auth.models import User
@@ -41,10 +42,12 @@ class TestPhaseCTherapistNoteVisibility(TestCase):
         self.assertEqual(resp.status_code, 302, 'patient login failed')
 
     def _start_session(self):
+        pass_presession(self.client)  # step 6b: a session write needs the check
         resp = self.client.post(reverse('therapist_session_start'))
         self.assertEqual(resp.status_code, 302, 'session start failed')
 
     def test_note_on_today_list_escaped(self):
+        pass_presession(self.client)  # step 6b: the today page is a session start
         resp = self.client.get(reverse('therapist_session_today'))
         self.assertContains(resp, HOSTILE_NOTE_ESCAPED)
 

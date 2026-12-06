@@ -8,6 +8,7 @@ the button is present on every camera-screen variant and the old forced
 inline-JS harness.
 """
 
+from strength_app.tests.test_step3a_back_lane import pass_presession  # step 6b
 from io import StringIO
 
 from django.core.cache import cache
@@ -26,6 +27,7 @@ class TestPhaseDShowDemoButton(TestCase):
             {'phone': '9000000001', 'password': 'patient'},
         )
         self.assertEqual(resp.status_code, 302, 'patient login failed')
+        pass_presession(self.client)  # step 6b: a session write needs the check
         resp = self.client.post(reverse('therapist_session_start'))
         self.assertEqual(resp.status_code, 302, 'session start failed')
 

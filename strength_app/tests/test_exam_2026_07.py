@@ -5,6 +5,7 @@ One test class per ledger finding (CODEBASE_HEALTH_2026-07.md). Every class
 docstring names the finding id so the ledger and the suite stay linked.
 """
 
+from strength_app.tests.test_step3a_back_lane import pass_presession  # step 6b
 from django.contrib.auth.hashers import make_password
 from django.test import TestCase
 from django.urls import reverse
@@ -297,6 +298,7 @@ class TestBT1BT2AtomicWrites(TestCase):
         with mock.patch.object(SessionFeedback.objects, 'create',
                                side_effect=RuntimeError('boom')):
             with self.assertRaises(RuntimeError):
+                pass_presession(self.client)  # step 6b: a session write needs the check
                 self.client.post(reverse('v1_post_session_feedback'), {
                     'perceived_difficulty': 'just_right',
                 })
@@ -319,6 +321,7 @@ class TestBT1BT2AtomicWrites(TestCase):
         with mock.patch.object(SessionLogItem.objects, 'create',
                                side_effect=RuntimeError('boom')):
             with self.assertRaises(RuntimeError):
+                pass_presession(self.client)  # step 6b: a session write needs the check
                 self.client.post(reverse('therapist_session_start'))
         self.assertEqual(SessionLog.objects.count(), 0,
                          'orphan SessionLog survived a failed start')
@@ -574,6 +577,7 @@ class TestPhase4VideoModeAutoDetect(TestCase):
         resp = self.client.post(reverse('patient_login'),
                                 {'phone': '9000000001', 'password': 'patient'})
         self.assertEqual(resp.status_code, 302)
+        pass_presession(self.client)  # step 6b: a session write needs the check
         self.client.post(reverse('therapist_session_start'))
         found = False
         for idx in range(5):

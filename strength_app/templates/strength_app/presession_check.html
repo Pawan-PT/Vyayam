@@ -1,0 +1,27 @@
+{% extends 'strength_app/base_gamified.html' %}
+{% block title %}Before You Train - VYAYAM{% endblock %}
+
+{% block content %}
+{# Step 6b: pre-session check. Words in docs/MENTOR_REVIEW_QUEUE.md (A s5_25). #}
+<div class="max-w-sm mx-auto px-4 pt-10 pb-8">
+  <div class="bg-surface-container-lowest rounded-lg p-6 shadow-[0_12px_40px_rgba(26,28,28,0.06)]">
+    <h2 class="text-xl font-extrabold text-primary tracking-tight mb-2">Before You Train</h2>
+    <p class="text-sm text-on-secondary-container mb-5">Please answer each question for how you feel today.</p>
+    {% if errors %}
+    <p class="text-sm font-bold text-error mb-4" data-presession-error>Please answer yes or no to every question.</p>
+    {% endif %}
+    <form method="post" class="space-y-4" data-presession-form>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      {% for key, text in questions %}
+      <fieldset class="border border-outline-variant/40 rounded-lg p-3">
+        <legend class="text-sm font-medium text-on-surface px-1">{{ text }}</legend>
+        <label class="mr-4 text-sm"><input type="radio" name="{{ key }}" value="yes" required> Yes</label>
+        <label class="text-sm"><input type="radio" name="{{ key }}" value="no" required> No</label>
+      </fieldset>
+      {% endfor %}
+      <button type="submit" class="w-full px-6 py-3 bg-gradient-to-r from-primary to-primary-container text-white font-bold rounded-xl">Continue</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

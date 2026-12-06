@@ -26,6 +26,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from strength_app.tests.test_step3a_back_lane import pass_presession  # step 6b
 from io import StringIO
 from pathlib import Path
 
@@ -175,6 +176,7 @@ class TestG0ManagedPatientSessionJS(InlineJSAuditMixin, TestCase):
 
         self.audit_page(reverse('therapist_session_today'), 'today')
 
+        pass_presession(self.client)  # step 6b: a session write needs the check
         resp = self.client.post(reverse('therapist_session_start'))
         self.assertEqual(resp.status_code, 302, 'session start failed')
 
@@ -200,6 +202,7 @@ class TestG0ManagedPatientSessionJS(InlineJSAuditMixin, TestCase):
         self.audit_page(reverse('therapist_session_complete'), 'complete')
         self.audit_page(reverse('v1_pain_stop'), 'pain-stop')
 
+        pass_presession(self.client)  # step 6b: a session write needs the check
         resp = self.client.post(reverse('therapist_session_complete'),
                                 {'overall_pain': 2})
         self.assertEqual(resp.status_code, 302, 'session complete POST failed')
@@ -483,6 +486,7 @@ class TestG0RtpTier2PagesJS(InlineJSAuditMixin, TestCase):
         session.save()
 
     def test_g0_rtp_feedback_and_coach_pages_inline_js_parse(self):
+        pass_presession(self.client)  # step 6b: the feedback route writes the session
         page = self.client.get(reverse('v1_post_session_feedback'))
         self.assertContains(page, 'rtpInjuryQuestions')
         self.audit_page(reverse('v1_post_session_feedback'), 'feedback with injury questions')

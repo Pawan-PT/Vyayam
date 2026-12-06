@@ -7,6 +7,7 @@ calibratedTarget math, registry quality). These tests pin that the camera
 template actually routes through that logic.
 """
 
+from strength_app.tests.test_step3a_back_lane import pass_presession  # step 6b
 from io import StringIO
 from pathlib import Path
 
@@ -24,6 +25,7 @@ class TestR4CoachWiring(TestCase):
         call_command('seed_therapist_demo', stdout=StringIO())
         self.client.post(reverse('patient_login'),
                          {'phone': '9000000001', 'password': 'patient'})
+        pass_presession(self.client)  # step 6b: a session write needs the check
         self.client.post(reverse('therapist_session_start'))
 
     def render_camera_page(self):
