@@ -1243,13 +1243,14 @@ def _open_red_holds_for(patient, abs_stops, heart_yes=()):
     return av.open_red_holds(patient).exists()
 
 def _keep_lane_keys(patient, old_flags, new_flags):
-    """Step 8: old therapist-lane keys stay while held or on a published therapist
-    plan; an untick there is a self-report that must change nothing (A s4_15)."""
-    from .back_lane import FLAG_LANES, THERAPIST, published_therapist_plan
-    from .rtp import availability as av
-    if not (av.held_now(patient) or published_therapist_plan(patient) is not None):
-        return new_flags
-    kept = [k for k in old_flags if FLAG_LANES.get(k) == THERAPIST and k not in new_flags]
+    """Stored therapist-lane keys always stay: an untick is a self-report and
+    never takes the athlete out of the therapist lane (E-O4, A s4_15). Only a
+    real therapist or doctor clears a return; who may remove a key ticked by
+    mistake is an owner decision, so no path removes one yet. Adding keys
+    stays open. _log_red_flag_change logs the stored list, so an untick that
+    keeps every key writes no RedFlagEvent (as step 8's held path did)."""
+    from .back_lane import THERAPIST, flag_lane
+    kept = [k for k in old_flags if flag_lane(k) == THERAPIST and k not in new_flags]
     return list(new_flags) + kept
 
 
@@ -1297,8 +1298,8 @@ def onboarding_red_flags(request):
                     'total': _total_steps(patient),
                 })
 
-        # Step 8 (A s4_15): while a hold is open or the treating therapist's plan
-        # is active, removing an injury answer changes no lane: keep those keys.
+        # A s4_15 / E-O4: removing an injury answer never changes the lane:
+        # stored therapist-lane keys are kept in every state.
         red_flags = _keep_lane_keys(patient, old_flags, red_flags)
         patient.red_flags_json        = red_flags
         patient.surgical_history_json = [s.strip() for s in surgical_raw.split(',') if s.strip()]
