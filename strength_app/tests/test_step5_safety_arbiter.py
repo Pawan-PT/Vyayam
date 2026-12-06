@@ -90,7 +90,8 @@ class ArbiterBase:
     def test_red_reasons_and_texts(self):
         p = make_patient(_pid('R'), absolute_stop=True, absolute_stop_reason='Chest pain')
         self.assertEqual(sa.decide(p)['reason'], 'absolute_stop')
-        self.assertEqual(sa.decide(p)['text'], 'Chest pain')
+        # Step 6a: the stored label is never shown; the doctor text is.
+        self.assertEqual(sa.decide(p)['text'], sa.ABSOLUTE_STOP_DEFAULT)
         p = make_patient(_pid('R'), red_flags_json=[DOCTOR_KEY, INJURY_KEY])
         d = sa.decide(p)
         self.assertEqual((d['reason'], d['text']), ('doctor_lane', bl.DOCTOR_TEXT))

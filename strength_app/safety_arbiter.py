@@ -7,7 +7,8 @@ path, legacy utils.generate_prescription, the therapist session pages and
 back_lane.stop_response (so every route that guards with it).
 
 Order (first match wins):
-  red   - absolute_stop, back_lane() doctor lane, or youth_block()
+  red   - absolute_stop, back_lane() doctor lane, youth_block(), or an open
+          red/heart HoldRecord (step 6a)
   hold  - AvailabilityStatus.medical_hold, read directly, RTP flag on or off
   back  - back_lane() therapist lane: only the published therapist plan runs
   amber - an existing modifier applies (last session traffic light, repeated
@@ -36,7 +37,13 @@ RED, HOLD, BACK, AMBER, GREEN = 'red', 'hold', 'back', 'amber', 'green'
 ORDER = (RED, HOLD, BACK, AMBER, GREEN)
 STOP_LANES = (RED, HOLD, BACK)  # no app exercises
 
-ABSOLUTE_STOP_DEFAULT = 'Absolute stop flag is set. Please consult your clinician.'
+# Step 6a (round5_review #6): the only red stop text the athlete sees. The
+# stored option labels (absolute_stop_reason) are never shown: they can name
+# a diagnosis (A s5_25). Listed in docs/MENTOR_REVIEW_QUEUE.md.
+ABSOLUTE_STOP_DEFAULT = (
+    'One of your answers means you need to see a doctor before you train. '
+    'The app will not show a plan for now.'
+)
 FAIL_CLOSED_TEXT = (
     "The app cannot check your safety details right now, so it will not "
     "show a plan. Please try again later."
@@ -91,8 +98,7 @@ def _decide(patient):
 
     lane = _bl.back_lane(patient)
     if patient.absolute_stop:
-        return _decision(RED, 'absolute_stop',
-                         patient.absolute_stop_reason or ABSOLUTE_STOP_DEFAULT,
+        return _decision(RED, 'absolute_stop', ABSOLUTE_STOP_DEFAULT,
                          lane if lane and lane['lane'] == _bl.DOCTOR else None)
     if lane and lane['lane'] == _bl.DOCTOR:
         return _decision(RED, 'doctor_lane', lane['text'], lane)
@@ -104,6 +110,12 @@ def _decide(patient):
         if any(_bl.FLAG_LANES.get(k) == _bl.THERAPIST for k in _bl._flags(patient)):
             text = text + ' ' + YOUTH_REFERRAL_TEXT
         return _decision(RED, 'youth_' + youth, text)
+
+    # Step 6a: an open red or heart hold record is red, so an untick of the
+    # answer that opened it cannot give green. A read error raises: red.
+    from .rtp.availability import open_red_holds
+    if open_red_holds(patient).exists():
+        return _decision(RED, 'red_hold', ABSOLUTE_STOP_DEFAULT)
 
     try:
         held = _held(patient)

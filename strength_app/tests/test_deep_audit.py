@@ -160,7 +160,10 @@ class TestDAC5RedFlagAuditTrail(TestCase):
 
         self._post({'absolute_stop_conditions': ['acute_fracture']})
         resp = self._post({'confirm_stop_clear': '1'})
-        self.assertEqual(resp.status_code, 302)  # continues to lifestyle
+        # Step 6a: the changed answer is recorded, but the red hold stays
+        # open, so the stop card shows again (was 302 to lifestyle).
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'Please See a Doctor First')
 
         self.patient.refresh_from_db()
         self.assertFalse(self.patient.absolute_stop)
@@ -170,7 +173,8 @@ class TestDAC5RedFlagAuditTrail(TestCase):
         self.assertTrue(event.old_stop)
         self.assertFalse(event.new_stop)
         link.refresh_from_db()
-        self.assertIn('cleared absolute stop', link.notes)
+        self.assertIn('unticked an absolute stop answer', link.notes)
+        self.assertIn('red hold stays open', link.notes)
 
     def test_da_c5_flag_update_creates_event(self):
         from strength_app.models import RedFlagEvent
@@ -236,7 +240,7 @@ class TestDAC6EmergencyScreening(TestCase):
             'surgical_history': '', 'medications': '',
         })
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, 'Consult Your Clinician')
+        self.assertContains(resp, 'Please See a Doctor First')  # step 6a: was 'Consult Your Clinician'
         self.assertNotContains(resp, 'seek urgent medical care')
 
 

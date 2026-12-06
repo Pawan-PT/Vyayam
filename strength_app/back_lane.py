@@ -60,6 +60,12 @@ def flag_lane(key):
     return FLAG_LANES.get(key, DOCTOR)
 
 
+def doctor_keys(keys):
+    """Step 6a fix 1: the reported keys this module routes to the doctor
+    lane (unknown keys included, fail closed). Each opens a red E-O2 hold."""
+    return [str(k) for k in keys if flag_lane(str(k)) == DOCTOR]
+
+
 def _flags(patient):
     raw = patient.red_flags_json
     if not raw:
@@ -117,6 +123,7 @@ def stop_response(request, patient, as_json=False):
     from django.shortcuts import render
     return render(request, 'strength_app/v1_stopped.html', {
         'patient': patient, 'stop_reason': decision['text'], 'back_lane': lane,
+        'safety_lane': decision['lane'],
     })
 
 

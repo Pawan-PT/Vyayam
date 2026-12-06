@@ -160,13 +160,19 @@ class TestReferralStorage(ReferralBase):
         self.assertTrue(av.is_held(self.patient))
 
     def test_no_live_code_calls_referral(self):
-        """Storage only: nothing outside rtp/referral.py and tests imports it yet."""
+        """Nothing outside rtp/referral.py and tests imports it, except the
+        step 6a red-hold wire in onboarding (refer_red only)."""
         root = Path(settings.BASE_DIR)
         hits = []
         for app in ('strength_app', 'therapist_app', 'vyayam_project'):
             for path in (root / app).rglob('*.py'):
                 rel = path.relative_to(root).as_posix()
                 if '/tests/' in rel or rel.endswith('rtp/referral.py'):
+                    continue
+                if rel == 'strength_app/v1_onboarding_views.py':
+                    text = path.read_text(encoding='utf-8')
+                    self.assertNotIn('referral.create', text)
+                    self.assertIn('referral.refer_red(', text)
                     continue
                 text = path.read_text(encoding='utf-8', errors='ignore')
                 if 'rtp.referral' in text or 'import referral' in text:

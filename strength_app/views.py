@@ -793,6 +793,7 @@ def prescription(request: HttpRequest):
                 'patient': patient,
                 'stop_reason': meta['stop_reason'],
                 'back_lane': meta.get('back_lane'),
+                'safety_lane': meta.get('safety_lane'),
             })
         
         # Convert ExerciseCategory enums to strings for JSON serialization
