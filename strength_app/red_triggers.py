@@ -13,7 +13,7 @@ referral to the linked doctor or an audited denial (E-O1, E-O2).
 Question words name a body area and what the athlete feels. They name no
 diagnosis and no tissue (A s5_25). Listed in docs/MENTOR_REVIEW_QUEUE.md.
 """
-from .red_triggers_data import TRIGGERS
+from .red_triggers_data import HEART_TRIGGERS, TRIGGERS
 
 # key -> (rule id, question). One question per self-report input.
 QUESTIONS = [
@@ -77,8 +77,9 @@ EMERGENCY_EXTRA = {'s4_02': 'Stay still. Do not move.'}
 
 def emergency_rules():
     """Wired (asked) triggers whose routing urgency is 'emergency now'."""
-    asked = {r for _, r, _ in QUESTIONS}
-    return [t['rule_id'] for t in TRIGGERS if t['rule_id'] in asked and t['urgency'] == EMERGENCY]
+    asked = {r for _, r, _ in QUESTIONS} | {r for _, r, _ in HEART_QUESTIONS}
+    return [t['rule_id'] for t in TRIGGERS + HEART_TRIGGERS
+            if t['rule_id'] in asked and t['urgency'] == EMERGENCY]
 
 
 def emergency_text(rule_ids):
@@ -93,7 +94,7 @@ def emergency_text(rule_ids):
 def rule_urgency(rule_id):
     """'urgent' when the rule's routing says emergency now or same day, else
     'routine' (E-F rules set no urgency). The urgency is the referral's only."""
-    for t in TRIGGERS:
+    for t in TRIGGERS + HEART_TRIGGERS:
         if t['rule_id'] == rule_id:
             return 'urgent' if t['urgency'] in URGENT else 'routine'
     return 'urgent'  # unknown rule: fail closed
@@ -104,4 +105,67 @@ def derived_ids():
 
 
 def question_keys():
-    return [k for k, _, _ in QUESTIONS]
+    return [k for k, _, _ in QUESTIONS] + [k for k, _, _ in HEART_QUESTIONS]
+
+# --- Step 7: heart screening (build_order step 7) ----------------------------
+# HEART_TRIGGERS is derived from the rule files like TRIGGERS. A "yes" opens a
+# kind=heart HoldRecord that no role can lift (E-C14 stays UNRESOLVED), then a
+# referral whose router (E-O1 / E-O2 / E-O7) comes from the rule's own fields.
+# Words name what the athlete feels or was told; no diagnosis, no tissue
+# (A s5_25). Listed in docs/MENTOR_REVIEW_QUEUE.md.
+HEART_QUESTIONS = [
+    ('heart_exercise_signs', 'E-H1',
+     'Have you ever fainted without knowing why, or had chest pain, a racing '
+     'or pounding heartbeat, or unusual breathlessness when you exercise?'),
+    ('heart_faint_during', 'E-H2',
+     'Have you fainted or passed out during exercise?'),
+    ('heart_faint_after', 'E-H3',
+     'Have you fainted or passed out just after exercise?'),
+    ('heart_last_session', 'E-H4',
+     'During or after your last session, did you have new chest discomfort, '
+     'feel faint or nearly faint, have a racing or skipping heartbeat, or get '
+     'unusually short of breath?'),
+    ('heart_fever_today', 'E-H5',
+     'Do you have a fever, or an infection in your chest, today?'),
+    ('heart_family', 'E-H6',
+     'Has anyone in your close family (parent, brother, sister or child) died '
+     'suddenly before age 50, or been told they have a heart problem that runs '
+     'in families?'),
+    ('heart_lung_told', 'E-A5',
+     'Has a doctor told you that you have a heart or lung problem, or do you '
+     'use an inhaler for your breathing?'),
+    ('heart_after_illness', 's4_10',
+     'Since a recent infection or illness, do you get chest pain, '
+     'breathlessness, a pounding or racing heartbeat, or feel faint, at rest '
+     'or when you exercise?'),
+]
+
+# Observer-only inputs: the athlete cannot report these about themselves.
+HEART_NO_ENTRY_POINT = {
+    's4_01': 'collapse with no normal response, no normal breathing, a seizure '
+             'seen by the coach, or the camera losing the upright pose: only an '
+             'observer can report these, and the app has no coach or camera '
+             'alert input. Its emergency line is therefore never shown.',
+}
+
+# The 6a onboarding absolute-stop keys that are heart answers. Their holds
+# are kind=heart from step 7 (round5_review #11). Rule id per key.
+ONBOARDING_HEART_KEYS = {'chest_pain_exertion': 'E-H1', 'recent_cardiac_event': 'E-A5'}
+
+
+def heart_ids():
+    return [t['rule_id'] for t in HEART_TRIGGERS]
+
+
+def heart_router(rule_id):
+    """The E-O router the rule's own fields give (scripts/derive_red_triggers.py)."""
+    for t in HEART_TRIGGERS:
+        if t['rule_id'] == rule_id:
+            return t['router']
+    return 'E-O2'  # unknown: a red flag routes to a doctor
+
+
+def all_questions():
+    """(key, rule, text, kind) for the pre-session check: 6b then heart."""
+    return ([(k, r, q, 'red') for k, r, q in QUESTIONS]
+            + [(k, r, q, 'heart') for k, r, q in HEART_QUESTIONS])

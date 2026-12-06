@@ -68,8 +68,12 @@ class _NoSelfClear:
                 login(self.client, p)
                 post(self.client, absolute_stop_conditions=[key])
                 rec = HoldRecord.objects.get(patient=p)
+                # Step 7: the heart keys open kind=heart with their heart rule.
+                from strength_app.red_triggers import ONBOARDING_HEART_KEYS
+                kind, rule = ((HoldRecord.HEART, ONBOARDING_HEART_KEYS[key])
+                              if key in ONBOARDING_HEART_KEYS else (HoldRecord.RED, 'E-O2'))
                 self.assertEqual((rec.kind, rec.rule_id, rec.source, rec.closed_at),
-                                 (HoldRecord.RED, 'E-O2', key, None))
+                                 (kind, rule, key, None))
                 self.assertTrue(AvailabilityStatus.objects.get(patient=p).medical_hold)
                 resp = post(self.client, confirm_stop_clear='1')  # untick
                 p.refresh_from_db()
@@ -83,12 +87,12 @@ class _NoSelfClear:
                 self.assertTrue(check_absolute_stop(p))
                 self.assertEqual(generate_v1_session(p)['status'], 'stopped')
 
-    def test_heart_keys_are_red_kind_in_6a(self):
+    def test_heart_keys_are_heart_kind_from_step7(self):  # step 7: was red kind in 6a
         for key in ('chest_pain_exertion', 'recent_cardiac_event'):
             p = make_patient(_pid('H'))
             login(self.client, p)
             post(self.client, absolute_stop_conditions=[key])
-            self.assertEqual(HoldRecord.objects.get(patient=p).kind, HoldRecord.RED)
+            self.assertEqual(HoldRecord.objects.get(patient=p).kind, HoldRecord.HEART)
 
     def test_retick_opens_no_second_record(self):
         p = make_patient(_pid('D'))
@@ -263,7 +267,7 @@ class _Referral:
         old_doc = make_doctor(_pid('o'))
         self.earlier(self.p, old_doc)
         self.earlier(self.p, self.doctor)
-        self.tick('chest_pain_exertion')
+        self.tick('calf_swelling_one_side')  # step 7: chest_pain_exertion is a heart key now
         self.assert_held()
         ref = ReferralRecord.objects.get(patient=self.p, rule_id='E-O2')
         self.assertEqual((ref.doctor_id, ref.source_note, ref.urgency, ref.created_by_role),

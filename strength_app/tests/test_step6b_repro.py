@@ -22,7 +22,12 @@ class _Repro:
             with self.subTest(rule=rule):
                 p = make_patient('6BR%s%s' % (self.tag, rule.replace('-', '').replace('_', '')))
                 login(self.client, p)
-                data = {k: 'no' for k, _ in REPRO_KEYS}
+                try:  # step 7: the check also asks the heart questions
+                    from strength_app.red_triggers import question_keys
+                    data = {k: 'no' for k in question_keys()}
+                except ImportError:  # d809565 has no red_triggers module
+                    data = {}
+                data.update({k: 'no' for k, _ in REPRO_KEYS})
                 data[key] = 'yes'
                 self.client.post(CHECK_URL, data=data)
                 self.assertTrue(HoldRecord.objects.filter(

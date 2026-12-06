@@ -159,12 +159,15 @@ def place_hold(patient, *, actor=None, role=SYSTEM, reason='', kind=None, rule_i
     return True
 
 
-def place_red_hold(patient, source, rule_id='E-O2'):
+def place_red_hold(patient, source, rule_id='E-O2', kind=HoldRecord.RED):
     """Step 6a: an absolute stop or red flag. The app places it whatever
-    RTP_ENABLED says. Returns True when a new red record was opened."""
+    RTP_ENABLED says. Returns True when a new record was opened.
+    Step 7: kind=HoldRecord.HEART for a heart answer (same no-lift rules)."""
+    if kind not in HoldRecord.NO_LIFT_KINDS:
+        raise ValueError('place_red_hold opens red or heart records only')
     created = not HoldRecord.objects.filter(
-        patient=patient, kind=HoldRecord.RED, source=source, closed_at__isnull=True).exists()
-    place_hold(patient, role=SYSTEM, reason='red_flag', kind=HoldRecord.RED,
+        patient=patient, kind=kind, source=source, closed_at__isnull=True).exists()
+    place_hold(patient, role=SYSTEM, reason='red_flag', kind=kind,
                rule_id=rule_id, source=source)
     return created
 
