@@ -785,13 +785,14 @@ def prescription(request: HttpRequest):
         # Generate prescription using real backend
         prescription_data = generate_prescription(patient)
 
-        # Step 3a: back-lane users see the lane text; nothing is stored.
-        lane = (prescription_data.get('meta') or {}).get('back_lane')
-        if lane:
+        # Step 3a / step 5: a stopped user (red, hold, back lane) sees the
+        # stop text; nothing is stored.
+        meta = prescription_data.get('meta') or {}
+        if meta.get('safety_lane'):
             return render(request, 'strength_app/v1_stopped.html', {
                 'patient': patient,
-                'stop_reason': lane['text'],
-                'back_lane': lane,
+                'stop_reason': meta['stop_reason'],
+                'back_lane': meta.get('back_lane'),
             })
         
         # Convert ExerciseCategory enums to strings for JSON serialization
@@ -1118,7 +1119,15 @@ def generate_report(request: HttpRequest):
         return redirect('patient_login')
     
     patient = get_object_or_404(PatientProfile, patient_id=patient_id)
-    
+
+    # Step 5 fix 2: the report saves programme advice ("complete a few
+    # sessions", continue_current_program). A user the arbiter stops (red,
+    # hold, back lane) gets the stop page and no ProgressReport row.
+    from .back_lane import stop_response
+    stop = stop_response(request, patient)
+    if stop:
+        return stop
+
     try:
         from .utils import generate_progress_report as gen_report
         # DA-C7: correct signature — was gen_report(patient.patient_id,

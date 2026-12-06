@@ -12,9 +12,9 @@ writes or changes rehabilitation.
 A s1_20 / s1_21 / s5_25 (research/A/rules_A.yaml): a symptomatic athlete
 with no named clinician gets referral text and no progression.
 
-back_lane(patient) is the ONE public check. Every plan path calls it
-(generate_v1_session, legacy generate_prescription, session views).
-Steps 5 (safety arbiter) and 8 (holds) call it unchanged.
+back_lane(patient) is the ONE injury/condition check. Step 5's safety
+arbiter (safety_arbiter.decide) calls it unchanged, and every plan path
+calls the arbiter. Step 8 (holds) calls it unchanged.
 
 Doctor-lane wiring (referral records, holds) is step 6, not here.
 Patient-facing text below is listed in docs/MENTOR_REVIEW_QUEUE.md.
@@ -100,32 +100,24 @@ def back_lane(patient):
 
 
 def stop_response(request, patient, as_json=False):
-    """None for a healthy user. Otherwise the page (or JSON refusal) that
-    replaces a single app exercise: library, stretch, test or save."""
-    lane = back_lane(patient)
-    if not lane:
+    """None for a green or amber user. Otherwise the page (or JSON refusal)
+    that replaces a single app exercise: library, stretch, test or save.
+    Step 5: decided by the safety arbiter, so every route guarded here also
+    stops on red (absolute stop, doctor lane, youth block) and on hold."""
+    from .safety_arbiter import decide, STOP_LANES
+    decision = decide(patient)
+    if decision['lane'] not in STOP_LANES:
         return None
+    lane = decision['back_lane']
     if as_json:
         from django.http import JsonResponse
-        return JsonResponse({'success': False, 'error': lane['text'],
-                             'back_lane': lane['lane']}, status=403)
+        return JsonResponse({'success': False, 'error': decision['text'],
+                             'back_lane': lane['lane'] if lane else decision['lane'],
+                             'safety_lane': decision['lane']}, status=403)
     from django.shortcuts import render
     return render(request, 'strength_app/v1_stopped.html', {
-        'patient': patient, 'stop_reason': lane['text'], 'back_lane': lane,
+        'patient': patient, 'stop_reason': decision['text'], 'back_lane': lane,
     })
-
-
-def stopped_session(patient, lane):
-    """The session dict every v1 caller gets for a back-lane user: no
-    exercises, the lane text as stop_reason."""
-    return {
-        'status': 'stopped',
-        'stop_reason': lane['text'],
-        'back_lane': dict(lane),
-        'meta': {'patient_id': patient.patient_id, 'patient_name': patient.name},
-        'modifiers_applied': {}, 'warmup': {}, 'working_sets': [],
-        'cooldown': {}, 'session_summary': {},
-    }
 
 
 # ---------------------------------------------------------------------------
@@ -149,15 +141,22 @@ BODY_AREAS = {
 }
 
 
-def handoff_message(keys):
+def handoff_message(keys, held=False):
     """Therapist-facing text. A s5_25: the app names no diagnosis and no
     tissue when it sends a user to a clinician, so the text gives only a
-    body area (BODY_AREAS), never an onboarding label, key or grade."""
+    body area (BODY_AREAS), never an onboarding label, key or grade.
+    held=True (step 5 fix 1, arbiter lane hold): the published plan will not
+    run yet; the hold reason is not named."""
     areas = []
     for k in keys:
         area = BODY_AREAS.get(k, 'a body area')
         if area not in areas:
             areas.append(area)
+    if held:
+        return (
+            'Patient reported pain or an injury in the app: %s. Their training '
+            'is paused by a hold. A plan you publish will not run until the '
+            'hold is cleared.' % ', '.join(areas))
     return (
         'Patient reported pain or an injury in the app: %s. The app has '
         'stopped its own plan for them. Only a plan you publish will run.'
@@ -176,7 +175,17 @@ def notify_therapist(patient):
     inviting therapist already knows).
     One open alert per link (DB constraint); a reviewed alert for the same
     report is not repeated.
+
+    Step 5 fix 1: the alert must be true for the safety arbiter's lane.
+    back -> the 3b text; hold (medical_hold or hold_read_error) -> the
+    paused-by-hold text; every red lane (age stop, doctor lane, absolute
+    stop, arbiter error, bad patient) -> no alert and no row of any kind
+    (E-G1: no child data before verifiable consent).
     """
+    from .safety_arbiter import decide, BACK, HOLD
+    decision = decide(patient)
+    if decision['lane'] not in (BACK, HOLD):
+        return None
     lane = back_lane(patient)
     if not lane or lane['lane'] != THERAPIST or patient.absolute_stop:
         return None
@@ -189,7 +198,7 @@ def notify_therapist(patient):
         return None
     from django.db import IntegrityError, transaction
     from therapist_app.models import Alert
-    msg = handoff_message(keys)
+    msg = handoff_message(keys, held=decision['lane'] == HOLD)
     mine = Alert.objects.filter(link=link, alert_type=HANDOFF_ALERT_TYPE)
     open_alert = mine.filter(is_reviewed=False).first()
     if open_alert:

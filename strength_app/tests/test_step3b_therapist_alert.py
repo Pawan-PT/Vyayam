@@ -230,13 +230,17 @@ class RuleIds(AlertBase):
 
     def test_A_s1_21_under_18_linked_row_no_plan_clinician_told(self):
         # Step 2 blocks under-18 sign-up; a stored minor row still gets no
-        # plan and the named clinician is told. Guardian notice is step 6.
+        # plan. Step 5 fix 1: no alert row is written for a minor (E-G1, no
+        # child data before verifiable consent); A s1_21 is met by the shown
+        # referral line to a registered physiotherapist or doctor.
+        from strength_app.youth import YOUTH_REFERRAL_TEXT
         p, link, _ = linked('S121B', ['ankle_sprain_acute'])
         p.age = 16
         p.save()
         data = generate_v1_session(p)
         self.assertEqual(data['working_sets'], [])
-        self.assertEqual(handoffs(link).count(), 1)
+        self.assertEqual(handoffs(link).count(), 0)
+        self.assertIn(YOUTH_REFERRAL_TEXT, data['stop_reason'])
 
     def test_A_s5_25_no_progression_app_names_no_diagnosis(self):
         # Fix 1 (review F1): every therapist key, no stripping. The alert

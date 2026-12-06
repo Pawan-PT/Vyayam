@@ -106,23 +106,19 @@ def _get_or_refresh_session_data(request, patient):
     stored_date = request.session.get('v1_session_date', '')
     today_str = str(date.today())
 
-    # Step 3a: a back-lane user never reuses a stored plan and never gets
-    # the demo session. The engine returns the lane text instead.
-    from .back_lane import back_lane
-    if back_lane(patient):
+    # Step 5: the safety arbiter runs before the cache and the demo path.
+    # A red, held or back-lane user never reuses a stored plan (one cached
+    # before a flag or hold) and never gets the demo session; the engine
+    # returns the stop text. A stored stop is not reused once it clears.
+    from .safety_arbiter import stops
+    stop = stops(patient)
+    if stop:
         stored = None
 
-    if stored and stored_date == today_str:
-        # RTP S12: a hold placed after today's session was cached must still stop it.
-        from django.conf import settings as _settings
-        if getattr(_settings, 'RTP_ENABLED', False) and stored.get('status') != 'stopped':
-            from .rtp.availability import is_held
-            if is_held(patient):
-                stored = None
-        if stored:
-            return stored
+    if stored and stored_date == today_str and stored.get('status') != 'stopped':
+        return stored
 
-    if patient.patient_id in _DEMO_PATIENT_IDS and not back_lane(patient):
+    if patient.patient_id in _DEMO_PATIENT_IDS and not stop:
         data = dict(_DEMO_SESSION)
         data['meta'] = dict(_DEMO_SESSION['meta'])
         data['meta']['patient_id'] = patient.patient_id
@@ -252,10 +248,11 @@ def v1_dashboard(request):
 
     # Step 3a: only the therapist lane goes to the therapist plan. A
     # doctor-lane key stops here with doctor text (no therapist handoff).
-    from .back_lane import back_lane, THERAPIST
-    _lane = back_lane(patient)
-    if (_lane and _lane['lane'] == THERAPIST
-            and (patient.therapist_managed or _lane['therapist_plan'])):
+    # Step 5: only the arbiter's back lane does (a held user stays here).
+    from .safety_arbiter import decide, BACK
+    _d = decide(patient)
+    if (_d['lane'] == BACK
+            and (patient.therapist_managed or _d['back_lane']['therapist_plan'])):
         return redirect('therapist_session_today')
 
     profile = patient.strength_profiles.order_by('-assessed_at').first()
@@ -561,8 +558,8 @@ def v1_warmup(request):
         return err
 
     # Step 3a: no app warmup or conditioning for a back-lane user.
-    from .back_lane import back_lane
-    if back_lane(patient):
+    from .safety_arbiter import stops  # step 5: red, hold or back lane
+    if stops(patient):
         return redirect('v1_session_overview')
 
     warmup_list = _DEMO_COACHED_WARMUP if patient.patient_id in _DEMO_PATIENT_IDS else _COACHED_WARMUP
@@ -582,8 +579,8 @@ def v1_execute_warmup_exercise(request, warmup_index):
         return err
 
     # Step 3a: no app warmup or conditioning for a back-lane user.
-    from .back_lane import back_lane
-    if back_lane(patient):
+    from .safety_arbiter import stops  # step 5: red, hold or back lane
+    if stops(patient):
         return redirect('v1_session_overview')
 
     warmup_exercises = request.session.get('v1_warmup_exercises', [])
@@ -657,8 +654,8 @@ def v1_execute_exercise(request, exercise_index):
     request.session['v1_in_warmup_flow'] = False
 
     # Step 3a: a plan stored before an injury flag was added never runs.
-    from .back_lane import back_lane
-    if back_lane(patient):
+    from .safety_arbiter import stops  # step 5: red, hold or back lane
+    if stops(patient):
         request.session.pop('v1_session', None)
         return redirect('v1_session_overview')
 
@@ -867,8 +864,8 @@ def v1_undo_last_result(request):
         return redirect('v1_dashboard')
 
     # Step 3a fix 3: no app result is edited for a back-lane user.
-    from .back_lane import back_lane
-    if back_lane(patient):
+    from .safety_arbiter import stops  # step 5: red, hold or back lane
+    if stops(patient):
         return redirect('v1_session_overview')
 
     from django.urls import reverse
@@ -899,8 +896,8 @@ def v1_cooldown(request):
 
     # Step 3a fix 2: no stored app plan is served, recorded or advanced
     # for a back-lane user (no PeriodisationState change, no preview).
-    from .back_lane import back_lane
-    if back_lane(patient):
+    from .safety_arbiter import stops  # step 5: red, hold or back lane
+    if stops(patient):
         return redirect('v1_session_overview')
 
     session_data = request.session.get('v1_session', {})
@@ -937,8 +934,8 @@ def v1_conditioning_session(request):
         return err
 
     # Step 3a: no app warmup or conditioning for a back-lane user.
-    from .back_lane import back_lane
-    if back_lane(patient):
+    from .safety_arbiter import stops  # step 5: red, hold or back lane
+    if stops(patient):
         return redirect('v1_session_overview')
 
     # Only for football athletes
@@ -1004,8 +1001,8 @@ def v1_post_session_feedback(request):
 
     # Step 3a fix 2: no stored app plan is served, recorded or advanced
     # for a back-lane user (no PeriodisationState change, no preview).
-    from .back_lane import back_lane
-    if back_lane(patient):
+    from .safety_arbiter import stops  # step 5: red, hold or back lane
+    if stops(patient):
         return redirect('v1_session_overview')
 
     session_data = request.session.get('v1_session', {})
@@ -1173,8 +1170,8 @@ def v1_session_complete(request):
 
     # Step 3a fix 2: no stored app plan is served, recorded or advanced
     # for a back-lane user (no PeriodisationState change, no preview).
-    from .back_lane import back_lane
-    if back_lane(patient):
+    from .safety_arbiter import stops  # step 5: red, hold or back lane
+    if stops(patient):
         return redirect('v1_session_overview')
 
     feedback_id  = request.session.get('v1_feedback_id')

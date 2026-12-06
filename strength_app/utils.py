@@ -254,13 +254,18 @@ def generate_prescription(patient):
       4 = Comfortable      → 3 sets × 12 reps
       5 = Advanced         → 3 sets × 15 reps (+ flag ready_to_advance)
     """
-    # Step 3a (E-O4): a back-lane user gets no app exercises here either.
-    from .back_lane import back_lane
-    lane = back_lane(patient)
-    if lane:
+    # Step 3a (E-O4) / step 5: the safety arbiter. Red, hold or back lane
+    # gets no app exercises here either (this path had no absolute-stop or
+    # hold check before step 5).
+    from .safety_arbiter import decide, STOP_LANES
+    decision = decide(patient)
+    if decision['lane'] in STOP_LANES:
+        meta = {'stop_reason': decision['text'], 'safety_lane': decision['lane']}
+        if decision['back_lane']:
+            meta['back_lane'] = dict(decision['back_lane'])
         return {
             'stretching': [], 'strength': [], 'cardio': [], 'balance': [],
-            'meta': {'back_lane': dict(lane), 'stop_reason': lane['text']},
+            'meta': meta,
         }
     from .exercise_progressions import (
         PROGRESSION_CHAINS, DEFAULT_GATE_TEST_FAMILIES,

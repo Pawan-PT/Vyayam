@@ -69,7 +69,7 @@ Other unsigned Pass Window items (no constant):
 |---|---|---|---|
 | `HOLD_ON_SWELLING` | True | `strength_app/rtp/config.py:9` | "swelling today = yes" holds an athlete with an active episode |
 | `HOLD_ON_GIVING_WAY` | True | `strength_app/rtp/config.py:11` | "giving way = yes" holds an athlete with an active episode |
-| `ATHLETE_HOLD_TEXT` | "Your training is paused. Please check with your therapist." | `strength_app/rtp/config.py:15` | Not a spec blank. Athlete-facing wording, needs physio mentor review |
+| `ATHLETE_HOLD_TEXT` | "Your training is paused. Please check with the doctor or therapist treating you before you train again." | `strength_app/rtp/config.py:15` | Not a spec blank. Athlete-facing wording, needs physio mentor review |
 
 Other unsigned items (no constant):
 
