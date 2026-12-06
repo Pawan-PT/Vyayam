@@ -39,19 +39,32 @@ SOURCE_PREFIX = 'pre:'
 # not asked again; a session that skipped the entry page still cannot write
 # its session row, because every WRITE_ROUTE needs the pass.
 START_ROUTES = frozenset({'v1_session_overview', 'therapist_session_today'})
+# therapist_session_complete is not gated (6b fix 1): it writes no new row,
+# only completes the log that the gated therapist_session_start wrote under a
+# pass (it redirects when there is no started log in this browser session).
 WRITE_ROUTES = frozenset({
     'v1_post_session_feedback', 'workout_complete', 'save_exercise_results',
-    'stretch_complete', 'therapist_session_start', 'therapist_session_complete',
+    'stretch_complete', 'therapist_session_start',
 })
 GATED = START_ROUTES | WRITE_ROUTES
-# A session that ends uses the pass up. A therapist session writes its log at
-# start and ends at complete, so its start does not use the pass up.
+# A successful POST to an end route uses the pass up (6b). Fix 1: so does any
+# request, on any method, that writes a session row (SESSION_ROW_MODELS).
 END_ROUTES = WRITE_ROUTES - {'therapist_session_start'}
+# The models whose new row is a session. One pass allows one of these rows.
+SESSION_ROW_MODELS = ('strength_app.WorkoutSession', 'strength_app.StretchSession',
+                      'therapist_app.SessionLog')
 THERAPIST_ROUTES = frozenset({
     'therapist_session_today', 'therapist_session_exercise', 'therapist_session_start',
     'therapist_session_complete',
 })
 
+
+def _newest_session_rows():
+    """The newest pk of each session-row model. No signal receivers: other
+    code (the exhibition demo) relies on these models having none."""
+    from django.apps import apps
+    return tuple(apps.get_model(label).objects.order_by('-pk').values_list('pk', flat=True).first()
+                 for label in SESSION_ROW_MODELS)
 
 def _today():
     return timezone.localdate().isoformat()
@@ -174,8 +187,11 @@ class PreSessionGateMiddleware:
             blocked = self._block(request, name)
             if blocked is not None:
                 return blocked
+        before = _newest_session_rows() if name in GATED else None
         response = self.get_response(request)
-        if name in END_ROUTES and request.method == 'POST' and response.status_code < 400:
+        wrote = before is not None and _newest_session_rows() != before
+        if wrote or (name in END_ROUTES and request.method == 'POST'
+                     and response.status_code < 400):
             use_up(request)
         return response
 

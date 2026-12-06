@@ -26,9 +26,9 @@ QUESTIONS = [
      'Do you have pain at the front of your shin, on the top of your foot on '
      'the inner side, or on the outer edge of your foot near the middle?'),
     ('knock_neck_limbs', 's4_02',
-     'Since a knock to your head, neck or body, do you have neck pain, a neck '
-     'that is sore to touch, or weakness, tingling or numbness in your arms '
-     'or legs?'),
+     'Since a knock to your head, neck or body, did you black out or have a '
+     'fit, or do you have neck pain, a neck that is sore to touch, or '
+     'weakness, tingling or numbness in your arms or legs?'),
     ('knock_head_feel', 's4_03',
      'Since a knock to your head or a hard jolt to your neck, do you have a '
      'headache, feel dizzy or confused, or feel "not right"?'),
@@ -67,10 +67,12 @@ EMERGENCY = 'emergency now'
 # the rules' routing fields; 112 is India's single emergency number. Later
 # stop pages show the 6a doctor line only. Ships only after the mentor OKs
 # it (docs/MENTOR_REVIEW_QUEUE.md).
-EMERGENCY_TEXT = ('Get emergency help now. Call 112 for an ambulance, or go to a '
-                  'hospital emergency department.')
-# s4_02 receiver_instructions: the on-site adult "keeps the athlete still".
-EMERGENCY_EXTRA = {'s4_02': 'Stay still.'}
+# Fix 1: both rules route to the ambulance service, which transports the
+# athlete; neither offers going to hospital yourself.
+EMERGENCY_TEXT = 'Get emergency help now. Call 112 for an ambulance.'
+# s4_02 receiver_instructions: the on-site adult "keeps the athlete still and
+# does not move them".
+EMERGENCY_EXTRA = {'s4_02': 'Stay still. Do not move.'}
 
 
 def emergency_rules():

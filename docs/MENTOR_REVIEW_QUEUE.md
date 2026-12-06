@@ -256,11 +256,11 @@ Before every session start an adult answers these yes/no questions (rules E-F2, 
 | Pre-session question, E-F2 | "Do you have pain in one spot on your body that hurts when you walk or stand, when you rest, or at night?" |
 | Pre-session question, E-F3 | "Does it hurt when you hop, or when you rise up onto your toes?" |
 | Pre-session question, E-F4 | "Do you have pain at the front of your shin, on the top of your foot on the inner side, or on the outer edge of your foot near the middle?" |
-| Pre-session question, s4_02 | "Since a knock to your head, neck or body, do you have neck pain, a neck that is sore to touch, or weakness, tingling or numbness in your arms or legs?" |
+| Pre-session question, s4_02 | "Since a knock to your head, neck or body, did you black out or have a fit, or do you have neck pain, a neck that is sore to touch, or weakness, tingling or numbness in your arms or legs?" |
 | Pre-session question, s4_03 | "Since a knock to your head or a hard jolt to your neck, do you have a headache, feel dizzy or confused, or feel "not right"?" |
 | Pre-session question, s4_04 | "Since a knock to your head, has a headache got worse, have you been sick (vomited), do you feel more confused or hard to wake, or do you have new weakness, numbness or a fit?" |
 | Pre-session question, s4_06 | "After exercise in hot or humid weather, do you now feel very tired, dizzy or sick, or have a headache or cramps?" |
-| Stop page right after a yes to s4_02 or s4_04 (emergency now, rules_A routing), shown first | "Get emergency help now. Call 112 for an ambulance, or go to a hospital emergency department." (s4_02 adds "Stay still.") |
+| Stop page right after a yes to s4_02 or s4_04 (emergency now, rules_A routing), shown first | "Get emergency help now. Call 112 for an ambulance." (s4_02 adds "Stay still. Do not move."; fix 1: words from the rules' routing fields only) |
 | JSON refusal, no check yet | "Please answer the safety questions first." |
 
 UNRESOLVED -- HUMAN REVIEW: how long a follow-up after a head knock is asked (s4_04 "last days"); whether 112 is the right number for every club location.
