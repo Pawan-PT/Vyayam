@@ -20,6 +20,17 @@
         <label class="text-sm"><input type="radio" name="{{ key }}" value="no" required> No</label>
       </fieldset>
       {% endfor %}
+      {# Step 9 (E-A1 to E-A6): optional CPCB AQI. No mask field (E-A6). #}
+      <fieldset class="border border-outline-variant/40 rounded-lg p-3" data-air-quality>
+        <legend class="text-sm font-medium text-on-surface px-1">Air quality today (optional)</legend>
+        {% if air_error %}<p class="text-sm font-bold text-error mb-2" data-air-error>{{ air_error }}</p>{% endif %}
+        <label class="block text-sm mb-2">CPCB AQI (0-500)
+          <input type="number" name="aqi" min="0" max="500" step="1" value="{{ air.aqi }}" class="w-full border rounded px-2 py-1"></label>
+        <label class="block text-sm mb-2">Date of the reading
+          <input type="date" name="aqi_date" value="{{ air.aqi_date }}" class="w-full border rounded px-2 py-1"></label>
+        <label class="block text-sm">Where the reading is from
+          <input type="text" name="aqi_source" maxlength="60" value="{{ air.aqi_source }}" class="w-full border rounded px-2 py-1"></label>
+      </fieldset>
       <button type="submit" class="w-full px-6 py-3 bg-gradient-to-r from-primary to-primary-container text-white font-bold rounded-xl">Continue</button>
     </form>
   </div>

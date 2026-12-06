@@ -25,6 +25,7 @@ from .models import (
     WorkoutSession, ExerciseExecution, SessionFeedback,
 )
 from .rtp import availability as rtp_availability, feedback as rtp_feedback
+from .environment_safety import air_stop as _air_stop  # step 9: red AQI, outdoor athlete
 from .v1_prescription_engine import generate_v1_session
 from .v1_safety_logic import compute_pattern_priorities, advance_periodisation
 
@@ -111,7 +112,7 @@ def _get_or_refresh_session_data(request, patient):
     # before a flag or hold) and never gets the demo session; the engine
     # returns the stop text. A stored stop is not reused once it clears.
     from .safety_arbiter import stops
-    stop = stops(patient)
+    stop = stops(patient) or bool(_air_stop(patient))  # step 9: red AQI, outdoor
     if stop:
         stored = None
 
@@ -486,6 +487,8 @@ def v1_session_overview(request):
         'pain_followup': pain_followup,
         'has_strength_profile': True,
     }
+    from .environment_safety import air_note  # step 9: E-A2 or missing-reading note
+    context['air_note'] = air_note(patient)
     return render(request, 'strength_app/v1_session_overview.html', context)
 
 
@@ -570,7 +573,7 @@ def v1_warmup(request):
 
     # Step 3a: no app warmup or conditioning for a back-lane user.
     from .safety_arbiter import stops  # step 5: red, hold or back lane
-    if stops(patient):
+    if stops(patient) or _air_stop(patient):  # step 9: red AQI, outdoor athlete
         return redirect('v1_session_overview')
 
     warmup_list = _DEMO_COACHED_WARMUP if patient.patient_id in _DEMO_PATIENT_IDS else _COACHED_WARMUP
@@ -591,7 +594,7 @@ def v1_execute_warmup_exercise(request, warmup_index):
 
     # Step 3a: no app warmup or conditioning for a back-lane user.
     from .safety_arbiter import stops  # step 5: red, hold or back lane
-    if stops(patient):
+    if stops(patient) or _air_stop(patient):  # step 9: red AQI, outdoor athlete
         return redirect('v1_session_overview')
 
     warmup_exercises = request.session.get('v1_warmup_exercises', [])
@@ -666,7 +669,7 @@ def v1_execute_exercise(request, exercise_index):
 
     # Step 3a: a plan stored before an injury flag was added never runs.
     from .safety_arbiter import stops  # step 5: red, hold or back lane
-    if stops(patient):
+    if stops(patient) or _air_stop(patient):  # step 9: red AQI, outdoor athlete
         request.session.pop('v1_session', None)
         return redirect('v1_session_overview')
 
@@ -946,7 +949,7 @@ def v1_conditioning_session(request):
 
     # Step 3a: no app warmup or conditioning for a back-lane user.
     from .safety_arbiter import stops  # step 5: red, hold or back lane
-    if stops(patient):
+    if stops(patient) or _air_stop(patient):  # step 9: red AQI, outdoor athlete
         return redirect('v1_session_overview')
 
     # Only for football athletes
