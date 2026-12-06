@@ -68,13 +68,33 @@ class TestAuthority(RtpBase):
         self.assertEqual(self.denied('set_stage'), 1)
 
     def test_therapist_lifts_hold_and_sets_stage(self):
-        av.place_hold(self.athlete, role='system')
+
+        # Step 8 fix 1: owner actions need the treating clinician (published plan on the active link).
+
+        from strength_app.tests.test_step8_return_lane import plan_link
+
+        plan_link(self.athlete, self.therapist)
+        # Step 8: the stage is set before the hold (A s4_15 freezes it while held),
+        # the hold is a feedback hold the treating therapist owns, and the release
+        # carries every A s1_13 field.
+        from strength_app.rtp.models import HoldRecord
+        from strength_app.tests.test_step8_return_lane import full_release
         self.assertTrue(av.set_stage(self.athlete, 2, actor=self.therapist))
+        av.place_hold(self.athlete, role='system', reason='session_feedback',
+                      kind=HoldRecord.FEEDBACK, rule_id='S9')
+        self.assertFalse(av.set_stage(self.athlete, 3, actor=self.therapist))  # frozen while held
         self.assertEqual(av.effective_status(self.athlete), 'medical hold')  # hold wins
-        self.assertTrue(av.lift_hold(self.athlete, actor=self.therapist))
+        self.assertTrue(av.lift_hold(self.athlete, actor=self.therapist,
+                                     release=full_release(self.therapist)))
         self.assertEqual(av.effective_status(self.athlete), 'rehab stage 2')
 
     def test_coach_locked_out_in_rehab_stage_and_cannot_loosen(self):
+
+        # Step 8 fix 1: owner actions need the treating clinician (published plan on the active link).
+
+        from strength_app.tests.test_step8_return_lane import plan_link
+
+        plan_link(self.athlete, self.therapist)
         av.set_stage(self.athlete, 1, actor=self.therapist)
         self.assertFalse(av.set_base_status(self.athlete, 'available', actor=self.coach))
         av.set_base_status(self.athlete, 'restricted', actor=self.therapist)
@@ -92,6 +112,12 @@ class TestSpine18StageNeverAutomatic(RtpBase):
     """SPINE_SPEC test 18."""
 
     def test_auto_actions_never_change_stage_number(self):
+
+        # Step 8 fix 1: owner actions need the treating clinician (published plan on the active link).
+
+        from strength_app.tests.test_step8_return_lane import plan_link
+
+        plan_link(self.athlete, self.therapist)
         av.set_stage(self.athlete, 3, actor=self.therapist)
         InjuryEpisode.objects.create(patient=self.athlete)
         av.apply_feedback_hold(self.athlete, fb(traffic_light='red', swelling_today=True))
@@ -166,11 +192,24 @@ class TestCoachScreens(RtpBase):
         self.assertContains(detail, 'Override locked')
 
     def test_rehab_stage_rejects_override(self):
+
+        # Step 8 fix 1: owner actions need the treating clinician (published plan on the active link).
+
+        from strength_app.tests.test_step8_return_lane import plan_link
+
+        plan_link(self.athlete, self.therapist)
         av.set_stage(self.athlete, 1, actor=self.therapist)
         self.assertEqual(self.post_override([]).status_code, 403)
 
     def test_restricted_allows_reduce_only(self):
+
+        # Step 8 fix 1: owner actions need the treating clinician (published plan on the active link).
+
+        from strength_app.tests.test_step8_return_lane import end_plan, plan_link
+
+        plan_link(self.athlete, self.therapist)
         av.set_base_status(self.athlete, 'restricted', actor=self.therapist)
+        end_plan(self.athlete)  # the coach override is locked while a plan is published
         add = self.post_override([{'exercise_id': 'squat', 'action': 'add'}])
         self.assertEqual(add.status_code, 403)
         self.assertEqual(self.denied('coach_override'), 1)
@@ -190,11 +229,13 @@ class TestCoachScreens(RtpBase):
         self.assertTrue(av.is_held(self.athlete))
 
     @override_settings(RTP_ENABLED=False)
-    def test_flag_off_guard_is_inert(self):
+    def test_flag_off_hold_still_locks_the_override(self):
+        # Step 8 (A s4_15): a hold freezes the plan with the RTP flag off too
+        # (this guard was inert with the flag off before step 8).
         AvailabilityStatus.objects.create(patient=self.athlete, medical_hold=True)
         resp = self.post_override([{'exercise_id': 'squat', 'action': 'remove'}])
-        self.assertEqual(resp.status_code, 302)
-        self.assertEqual(AuditLog.objects.count(), 0)
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(self.denied('coach_override'), 1)
 
 
 class TestEngineHold(RtpBase):

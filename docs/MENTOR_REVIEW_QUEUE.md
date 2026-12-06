@@ -288,3 +288,17 @@ The pre-session check and the onboarding health screen ask these heart questions
 | Heart question, s4_10 (pre-session check and onboarding) | "Since a recent infection or illness, do you get chest pain, breathlessness, a pounding or racing heartbeat, or feel faint, at rest or when you exercise?" |
 
 UNRESOLVED -- HUMAN REVIEW: the E-H6 "young" age limit (asked of every adult); the s4_10 "recent" infection window; referral urgency for E-H rules (routine; the rules set none).
+
+## Build step 8 - therapist return lane (2026-12)
+
+The return lane follows only the published plan of the treating therapist. The app never sets a stage, passes a gate or releases an athlete. These words are shown or sent (A s4_17, s5_24, s5_26). Body area only, no diagnosis or tissue (A s5_25), and no clearance wording. Review before release:
+
+| Where | Words |
+|---|---|
+| Athlete, therapist plan page, after all criteria are logged met (s5_24's own words) | "Results sent to your clinician." |
+| Treating therapist notice, all criteria met (s4_17 / s5_24) | "Return results for <name> (<body area>): every criterion you entered is logged as met. The criteria log, time since injury and pain history are in the app. The stage is unchanged." |
+| Treating therapist notice, no criteria at a set stage (s5_26) | "Return criteria needed for <name> (<body area>): the plan is at a stage you set and no criteria are entered for this area." |
+| Athlete, stop page footer, hold or back lane when no results are sent (step 8 fix 1, A s5_24; replaces "Please speak with your physiotherapist or GP. Once cleared, you can resume your programme from the dashboard." on these lanes) | "Your therapist decides the next step." |
+| Athlete, stop page footer, hold or back lane after results are sent (step 8 fix 1, s5_24's own words) | "Results sent to your clinician." |
+
+No screen yet lets a therapist enter return criteria or a release (service functions only, owner ruling 2026-12-06).

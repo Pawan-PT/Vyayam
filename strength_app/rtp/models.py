@@ -89,7 +89,10 @@ class HoldRecord(models.Model):
     the app (E-C14, E-C23 UNRESOLVED -- HUMAN REVIEW): lift_hold refuses them for
     every role. Step 7 moves the heart keys to kind heart."""
     RED, HEART, FEEDBACK = 'red', 'heart', 'feedback'
-    KIND_CHOICES = [(RED, 'Red'), (HEART, 'Heart'), (FEEDBACK, 'Feedback')]
+    # Step 8: a hold a coach or therapist placed by hand (place_hold with no kind).
+    CLINICIAN = 'clinician'
+    KIND_CHOICES = [(RED, 'Red'), (HEART, 'Heart'), (FEEDBACK, 'Feedback'),
+                    (CLINICIAN, 'Clinician or coach')]
     NO_LIFT_KINDS = (RED, HEART)
     ALL_TRAINING = 'all_training'
     SCOPE_CHOICES = [(ALL_TRAINING, 'All training')]
@@ -102,6 +105,11 @@ class HoldRecord(models.Model):
     scope = models.CharField(max_length=20, choices=SCOPE_CHOICES, default=ALL_TRAINING)
     opened_at = models.DateTimeField(auto_now_add=True)
     closed_at = models.DateTimeField(null=True, blank=True)
+    # Step 8 (A s1_13): the clinician who owns this hold. Only that clinician can
+    # release it, with a complete release record. None = the record cannot show an
+    # owner, so no one can release it (no cross-role substitution, A s4_15).
+    owner = models.ForeignKey('strength_app.TherapistProfile', null=True, blank=True,
+                              on_delete=models.PROTECT, related_name='+')
 
     class Meta:
         ordering = ['-opened_at', '-id']
@@ -255,7 +263,11 @@ class Notification(models.Model):
     The body is fixed text chosen by `kind`. It never carries a raw answer
     (swelling, giving way, tightness, locking), so any role may see a row."""
     HOLD_PLACED = 'hold_placed'
-    KIND_CHOICES = [(HOLD_PLACED, 'Hold placed')]
+    # Step 8: return-lane notices to the treating clinician (A s4_17 / s5_24,
+    # A s5_26). Fixed text, body area only (A s5_25).
+    RETURN_RESULTS, CRITERIA_REQUEST = 'return_results', 'criteria_request'
+    KIND_CHOICES = [(HOLD_PLACED, 'Hold placed'), (RETURN_RESULTS, 'Return results sent'),
+                    (CRITERIA_REQUEST, 'Return criteria requested')]
 
     therapist = models.ForeignKey('strength_app.TherapistProfile', on_delete=models.CASCADE,
                                   related_name='rtp_notifications')
@@ -458,3 +470,63 @@ class YouthHeightRecord(models.Model):
 
     def __str__(self):
         return f"height {self.pk} for {self.patient_id}"
+
+class ReturnCriterion(models.Model):
+    """Build step 8 (A s4_17, s5_24, s5_26). One return criterion the treating
+    clinician entered for this athlete and body area. Only the treating
+    clinician enters it or logs it met (strength_app/rtp/return_lane.py). The
+    app sets no default and never judges a criterion met by itself."""
+    patient = models.ForeignKey('strength_app.PatientProfile', on_delete=models.CASCADE,
+                                related_name='return_criteria')
+    region = models.CharField(max_length=40)  # a body area (back_lane.BODY_AREAS value)
+    criterion = models.CharField(max_length=200)  # the clinician's own words; clinician-facing
+    entered_by = models.ForeignKey('strength_app.TherapistProfile', null=True,
+                                   on_delete=models.SET_NULL, related_name='+')
+    entered_at = models.DateTimeField(auto_now_add=True)
+    met_at = models.DateTimeField(null=True, blank=True)
+    met_logged_by = models.ForeignKey('strength_app.TherapistProfile', null=True, blank=True,
+                                      on_delete=models.SET_NULL, related_name='+')
+
+    class Meta:
+        ordering = ['entered_at', 'id']
+
+    def __str__(self):
+        return f"{self.patient_id} {self.region} {'met' if self.met_at else 'open'}"
+
+
+class ReturnEscalation(models.Model):
+    """Build step 8. What the return lane sent to the treating clinician:
+    'results_sent' (A s4_17 / s5_24: the full criteria log, time since injury
+    and pain history; the stage is kept) or 'criteria_requested' (A s5_26).
+    A new hold voids an active one (availability.place_hold)."""
+    RESULTS_SENT, CRITERIA_REQUESTED = 'results_sent', 'criteria_requested'
+    KIND_CHOICES = [(RESULTS_SENT, 'Results sent'), (CRITERIA_REQUESTED, 'Criteria requested')]
+
+    patient = models.ForeignKey('strength_app.PatientProfile', on_delete=models.CASCADE,
+                                related_name='return_escalations')
+    kind = models.CharField(max_length=20, choices=KIND_CHOICES)
+    rule_id = models.CharField(max_length=20)
+    region = models.CharField(max_length=40, blank=True, default='')
+    stage_number = models.PositiveSmallIntegerField(null=True, blank=True)
+    sent_to = models.ForeignKey('strength_app.TherapistProfile', null=True,
+                                on_delete=models.SET_NULL, related_name='+')
+    payload = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    voided_at = models.DateTimeField(null=True, blank=True)
+    voided_reason = models.CharField(max_length=40, blank=True, default='')
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+
+    @classmethod
+    def active(cls, patient, kind=None):
+        rows = cls.objects.filter(patient=patient, voided_at__isnull=True)
+        return rows.filter(kind=kind) if kind else rows
+
+    @classmethod
+    def void_active(cls, patient, reason):
+        from django.utils import timezone
+        return cls.active(patient).update(voided_at=timezone.now(), voided_reason=reason)
+
+    def __str__(self):
+        return f"{self.patient_id} {self.kind} {self.region}"

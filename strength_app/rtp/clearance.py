@@ -19,11 +19,11 @@ def decide(patient, decision, *, actor, restrictions=(), note=''):
                   patient=patient, reason=reason, decision=str(decision)[:20])
         return None
 
-    if role != av.THERAPIST:
-        return deny('therapist_only')
+    if not av.is_owner(actor, patient):  # step 8: the treating clinician only
+        return deny('owner_only')
     if decision not in (ClearanceRecord.APPROVED, ClearanceRecord.DECLINED):
         return deny('bad_decision')
-    if decision == ClearanceRecord.APPROVED and av.is_held(patient):
+    if decision == ClearanceRecord.APPROVED and av.held_now(patient):  # step 8: RTP on or off
         return deny('hold_active')  # lift the hold first; approval never lifts it
     # A new decision replaces any approval still standing.
     ClearanceRecord.invalidate_active(patient, 'superseded')

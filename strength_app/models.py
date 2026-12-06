@@ -1586,5 +1586,5 @@ from .rtp.models import (  # noqa: E402,F401
     RehabPathway, RehabStage, InjuryEpisode,
     ClearanceRecord, Checkpoint, CheckpointMeasure, Notification,
     DoctorProfile, ReferralRecord, GuardianConsent, GuardianNoticeRoute,
-    YouthHeightRecord, HoldRecord,
+    YouthHeightRecord, HoldRecord, ReturnCriterion, ReturnEscalation,
 )

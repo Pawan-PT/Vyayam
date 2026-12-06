@@ -184,10 +184,18 @@ class _NoLift:
         self.assertIsNone(HoldRecord.objects.get(kind=HoldRecord.FEEDBACK).closed_at)
 
     def test_feedback_hold_still_therapist_only(self):
+
+        # Step 8 fix 1: owner actions need the treating clinician (published plan on the active link).
+
+        from strength_app.tests.test_step8_return_lane import plan_link
+
+        plan_link(self.p, self.therapist)
         av.place_hold(self.p, role=av.SYSTEM, reason='session_feedback',
                       kind=HoldRecord.FEEDBACK, rule_id='S9')
         self.assertFalse(av.lift_hold(self.p, actor=self.coach))
-        self.assertTrue(av.lift_hold(self.p, actor=self.therapist))
+        from strength_app.tests.test_step8_return_lane import full_release  # step 8: A s1_13
+        self.assertTrue(av.lift_hold(self.p, actor=self.therapist,
+                                     release=full_release(self.therapist)))
         self.assertIsNotNone(HoldRecord.objects.get(patient=self.p).closed_at)
         self.assertFalse(AvailabilityStatus.objects.get(patient=self.p).medical_hold)
 

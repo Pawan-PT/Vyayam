@@ -95,8 +95,11 @@ def back_lane(patient):
     lanes = {flag_lane(k) for k in _flags(patient)}
     if DOCTOR in lanes:
         return {'lane': DOCTOR, 'text': DOCTOR_TEXT, 'therapist_plan': False}
-    if THERAPIST in lanes or patient.therapist_managed:
-        has_plan = published_therapist_plan(patient) is not None
+    # Step 8: a published plan from the treating therapist keeps the athlete in
+    # the therapist lane even if they remove the injury from their profile.
+    plan = published_therapist_plan(patient)
+    if THERAPIST in lanes or patient.therapist_managed or plan is not None:
+        has_plan = plan is not None
         return {
             'lane': THERAPIST,
             'text': THERAPIST_PLAN_TEXT if has_plan else THERAPIST_REFERRAL_TEXT,

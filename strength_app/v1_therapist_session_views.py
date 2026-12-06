@@ -205,6 +205,8 @@ def therapist_session_today(request):
         'last_log': last_log,
         'today': date.today(),
     }
+    from .rtp.return_lane import athlete_text  # step 8 (A s5_24): s5_24's own words only
+    ctx['return_results_text'] = athlete_text(patient)
     return render(request, 'strength_app/therapist_session_today.html', ctx)
 
 

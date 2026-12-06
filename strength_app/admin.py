@@ -296,6 +296,22 @@ class HoldRecordAdmin(_ReadOnlyAdmin):
     list_filter = ['kind', 'scope']
 
 
+# --- Build step 8: return lane (read-only; service functions write these) --------
+from .rtp.models import ReturnCriterion, ReturnEscalation  # noqa: E402
+
+
+@admin.register(ReturnCriterion)
+class ReturnCriterionAdmin(_ReadOnlyAdmin):
+    list_display = ['entered_at', 'patient', 'region', 'met_at']
+    list_filter = ['region']
+
+
+@admin.register(ReturnEscalation)
+class ReturnEscalationAdmin(_ReadOnlyAdmin):
+    list_display = ['created_at', 'patient', 'kind', 'rule_id', 'region', 'voided_at']
+    list_filter = ['kind']
+
+
 # --- Build step 2: guardian consent (pending / withdrawn only) -------------------
 from .rtp.models import GuardianConsent, GuardianNoticeRoute  # noqa: E402
 
