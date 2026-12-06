@@ -489,7 +489,10 @@ class Fix2Paths(LaneBase):
         t = make_patient('F5THR', red_flags_json=['wrist_pain'])
         login(self.client, t)
         r = self.client.get(reverse('v1_session_overview'))
-        self.assertContains(r, 'physiotherapist or GP')
+        # Step 8 fix 1 (A s5_24): the back-lane footer has no clearance wording;
+        # it was 'physiotherapist or GP. Once cleared, you can resume ...'.
+        self.assertContains(r, 'Your therapist decides the next step.')
+        self.assertNotContains(r, 'Once cleared')
         self.assertNotContains(r, 'Please speak with your doctor.')
 
 

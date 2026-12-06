@@ -67,8 +67,15 @@ class TestS11AutoHoldOnWorse(Tier2Base):
         av.set_stage(self.athlete, 2, actor=self.therapist)
 
     def test_worse_holds_notifies_and_keeps_stage(self):
+
+        # Step 8 fix 1: owner actions need the treating clinician (published plan on the active link).
+
+        from strength_app.tests.test_step8_return_lane import end_plan, plan_link
+
+        plan_link(self.athlete, self.therapist)
         self.open_episode()
         self.stage()
+        end_plan(self.athlete)  # leave the therapist lane so the athlete can submit feedback
         self.submit(tightness_0_10='2', swelling_today='no')
         self.assertFalse(av.is_held(self.athlete))
         self.submit(tightness_0_10='6', swelling_today='no')
@@ -219,6 +226,12 @@ class TestS14AthleteStatusLine(Tier2Base):
         self.assertNotContains(self.today(), 'rtpAthleteStatus')
 
     def test_restricted_shows_status_and_restrictions(self):
+
+        # Step 8 fix 1: owner actions need the treating clinician (published plan on the active link).
+
+        from strength_app.tests.test_step8_return_lane import plan_link
+
+        plan_link(self.athlete, self.therapist)
         av.set_base_status(self.athlete, 'restricted', actor=self.therapist)
         AvailabilityStatus.objects.filter(patient=self.athlete).update(restrictions=['no_plyo'])
         resp = self.today()
@@ -239,6 +252,12 @@ class TestS14AthleteStatusLine(Tier2Base):
         self.assertNotContains(self.today(), 'rtpAthleteStatus')
 
     def test_stage_number_untouched_by_every_auto_action(self):
+
+        # Step 8 fix 1: owner actions need the treating clinician (published plan on the active link).
+
+        from strength_app.tests.test_step8_return_lane import plan_link
+
+        plan_link(self.athlete, self.therapist)
         av.set_stage(self.athlete, 3, actor=self.therapist)
         self.open_episode()
         self.submit(tightness_0_10='1', swelling_today='no')

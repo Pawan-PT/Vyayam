@@ -1,4 +1,5 @@
 {% extends 'strength_app/base_gamified.html' %}
+{% load return_lane_tags %}
 {% block title %}Training Paused — VYAYAM{% endblock %}
 
 {% block content %}
@@ -53,11 +54,9 @@
     <p class="text-xs text-on-secondary-container opacity-70 mb-6">
       {# Step 6a fix 1: the lane comes from safety_arbiter.decide(). A red #}
       {# stop names a doctor only and promises no clearance (E-C14/E-C23). #}
-      {% if safety_lane == 'red' or back_lane and back_lane.lane == 'doctor' %}
-      Please speak with your doctor.
-      {% else %}
-      Please speak with your physiotherapist or GP. Once cleared, you can resume your programme from the dashboard.
-      {% endif %}
+      {# Step 8 fix 1 (A s5_24): no clearance wording on the hold or back lane; #}
+      {# a page rendered without a lane reads it from the arbiter. #}
+      {% stop_footer patient safety_lane back_lane %}
     </p>
     <a href="{% url 'v1_dashboard' %}"
        class="inline-flex items-center gap-2 px-6 py-3 border-2 border-primary text-primary font-bold rounded-xl no-underline">

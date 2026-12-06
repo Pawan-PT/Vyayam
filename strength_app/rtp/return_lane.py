@@ -106,7 +106,10 @@ def _pain_history(patient, since):
 def evaluate(patient, region):
     """s4_17 / s5_24: every criterion for this body area is logged as met ->
     send results to the treating clinician once. Returns the escalation or None."""
-    if _blocked(patient):
+    blocked = _blocked(patient)
+    if blocked:
+        if blocked == 'no_treating_clinician':  # fix 1: no recipient, sent to no one
+            _deny('return_results_sent', None, patient, blocked, region=region)
         return None
     rows = list(ReturnCriterion.objects.filter(patient=patient, region=region))
     if not rows:
@@ -116,7 +119,10 @@ def evaluate(patient, region):
     if ReturnEscalation.active(patient, ReturnEscalation.RESULTS_SENT).filter(region=region).exists():
         return None
     owner = av.treating_clinician(patient)
-    episode = InjuryEpisode.objects.filter(patient=patient).order_by('opened_at').first()
+    # Fix 1: the current episode (newest open one). Episodes store no body area,
+    # so the newest open episode stands for this return.
+    episode = (InjuryEpisode.objects.filter(patient=patient, closed_at__isnull=True)
+               .order_by('-opened_at', '-id').first())
     since = episode.opened_at if episode else None
     status = av._row(patient)
     payload = {

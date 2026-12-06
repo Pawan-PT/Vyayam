@@ -105,6 +105,12 @@ class TestS9HoldEndToEnd(Tier2Base):
         self.assertTrue(av.is_held(self.athlete))
 
     def test_hold_means_no_session_and_stage_untouched(self):
+
+        # Step 8 fix 1: owner actions need the treating clinician (published plan on the active link).
+
+        from strength_app.tests.test_step8_return_lane import plan_link
+
+        plan_link(self.athlete, self.therapist)
         self.open_episode()
         av.set_stage(self.athlete, 2, actor=self.therapist)
         self.submit(swelling_today='yes')
@@ -152,6 +158,9 @@ class TestS9HoldEndToEnd(Tier2Base):
 @override_settings(RTP_ENABLED=True)
 class TestS5Clearance(Tier2Base):
     def test_therapist_approves_and_it_is_recorded(self):
+        # Step 8 fix 1: owner actions need the treating clinician (published plan on the active link).
+        from strength_app.tests.test_step8_return_lane import plan_link
+        plan_link(self.athlete, self.therapist)
         from strength_app.rtp import clearance
         row = clearance.decide(self.athlete, 'approved', actor=self.therapist,
                                restrictions=['no_plyo'])
@@ -175,15 +184,28 @@ class TestS5Clearance(Tier2Base):
         self.assertIsNone(clearance.decide(self.athlete, 'maybe', actor=self.therapist))
 
     def test_red_flag_invalidates_clearance_end_to_end(self):
+
+        # Step 8 fix 1: owner actions need the treating clinician (published plan on the active link).
+
+        from strength_app.tests.test_step8_return_lane import end_plan, plan_link
+
+        plan_link(self.athlete, self.therapist)
         from strength_app.rtp import clearance
         self.open_episode()
         clearance.decide(self.athlete, 'approved', actor=self.therapist)
         self.assertIsNotNone(clearance.active_clearance(self.athlete))
+        end_plan(self.athlete)  # leave the therapist lane so the athlete can submit feedback
         self.submit(giving_way='yes')  # through the real view
         self.assertTrue(av.is_held(self.athlete))
         self.assertIsNone(clearance.active_clearance(self.athlete))
 
     def test_cannot_approve_while_held_and_approval_never_lifts_hold(self):
+
+        # Step 8 fix 1: owner actions need the treating clinician (published plan on the active link).
+
+        from strength_app.tests.test_step8_return_lane import plan_link
+
+        plan_link(self.athlete, self.therapist)
         from strength_app.rtp import clearance
         av.place_hold(self.athlete, role='system')
         self.assertIsNone(clearance.decide(self.athlete, 'approved', actor=self.therapist))
@@ -193,6 +215,12 @@ class TestS5Clearance(Tier2Base):
         self.assertTrue(av.is_held(self.athlete))
 
     def test_new_decision_supersedes_old_approval(self):
+
+        # Step 8 fix 1: owner actions need the treating clinician (published plan on the active link).
+
+        from strength_app.tests.test_step8_return_lane import plan_link
+
+        plan_link(self.athlete, self.therapist)
         from strength_app.rtp import clearance
         first = clearance.decide(self.athlete, 'approved', actor=self.therapist)
         second = clearance.decide(self.athlete, 'approved', actor=self.therapist)
@@ -222,6 +250,12 @@ class TestS7Checkpoints(Tier2Base):
                                                 actor_role='coach').exists())
 
     def test_coach_cannot_confirm_therapist_can_then_pass(self):
+
+        # Step 8 fix 1: owner actions need the treating clinician (published plan on the active link).
+
+        from strength_app.tests.test_step8_return_lane import plan_link
+
+        plan_link(self.athlete, self.therapist)
         row = self.cp.enter_measure(self.point, 'hop', '150', actor=self.coach)
         self.assertFalse(self.cp.confirm_measure(row, actor=self.coach))
         row.refresh_from_db()
@@ -252,6 +286,12 @@ class TestS7Checkpoints(Tier2Base):
         self.assertIsNone(self.cp.open_checkpoint(self.athlete, actor=self.coach))
 
     def test_pass_gate_refused_while_held_and_never_changes_stage(self):
+
+        # Step 8 fix 1: owner actions need the treating clinician (published plan on the active link).
+
+        from strength_app.tests.test_step8_return_lane import plan_link
+
+        plan_link(self.athlete, self.therapist)
         av.set_stage(self.athlete, 2, actor=self.therapist)
         # Step 8: an owned feedback hold, released with every A s1_13 field.
         from strength_app.rtp.models import HoldRecord

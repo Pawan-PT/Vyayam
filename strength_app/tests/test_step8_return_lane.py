@@ -40,6 +40,32 @@ def full_release(therapist, **over):
     return rel
 
 
+def plan_link(patient, therapist):
+    """Step 8 fix 1: make `therapist` (a TherapistProfile) the treating
+    clinician: an active link with a published plan, owned by the same user."""
+    from therapist_app.models import (Prescription, PrescriptionItem, Therapist,
+                                      TherapistPatientLink)
+    if patient.user_id is None:
+        patient.user = User.objects.create_user('planpat' + patient.patient_id)
+        patient.save(update_fields=['user'])
+    th, _ = Therapist.objects.get_or_create(user=therapist.user,
+                                            defaults={'full_name': therapist.name})
+    link = TherapistPatientLink.objects.create(therapist=th, patient=patient.user,
+                                               status='active', accepted_at=timezone.now())
+    rx = Prescription.objects.create(link=link, week_number=1, published_at=timezone.now())
+    PrescriptionItem.objects.create(prescription=rx, order=0, exercise_id='glute_bridge',
+                                    exercise_name='Plan Bridge')
+    return link
+
+
+def end_plan(patient):
+    """Step 8 fix 1: unpublish the athlete's therapist plan after the owner
+    action, so tests that go on to drive the coach/athlete flow leave the
+    therapist lane again (as before the fixture needed a plan)."""
+    from therapist_app.models import Prescription
+    Prescription.objects.filter(link__patient=patient.user).update(published_at=None)
+
+
 def returning(tag, **extra):
     """A back-lane athlete on a published therapist plan; returns (patient, owner)
     where owner is the TherapistProfile of the plan's therapist."""

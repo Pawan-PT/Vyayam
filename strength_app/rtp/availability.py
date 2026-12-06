@@ -123,16 +123,16 @@ def open_red_holds(patient):
 
 
 def treating_clinician(patient):
-    """Step 8: the TherapistProfile of the treating clinician. With a published
-    therapist_app plan on the active link, that plan's therapist (same user) and
-    no one else; with no published plan, the assigned therapist. None when the
-    record cannot show one (fail closed)."""
+    """Step 8: the TherapistProfile of the treating clinician: the therapist (same
+    user) who owns the published therapist_app plan on the active link, and no one
+    else. Fix 1: None in every other case (no assigned-therapist fallback: A s4_17,
+    s5_24 route to the clinician who owns the return plan)."""
     from ..back_lane import published_therapist_plan
     from ..models import TherapistProfile
     rx = published_therapist_plan(patient)
     if rx is not None:
         return TherapistProfile.objects.filter(user_id=rx.link.therapist.user_id).first()
-    return patient.assigned_therapist
+    return None
 
 
 def is_owner(actor, patient):
@@ -254,6 +254,10 @@ def lift_hold(patient, *, actor, role=None, release=None):
         return _deny('lift_hold', actor, role, patient, 'owner_unknown')
     if any(r.owner_id != actor.pk for r in records):
         return _deny('lift_hold', actor, role, patient, 'not_hold_owner')
+    # Fix 1 (owner ruling, reading b): the hold's owner must also be the treating
+    # clinician now (active link with the published plan). Else fail closed.
+    if not is_owner(actor, patient):
+        return _deny('lift_hold', actor, role, patient, 'not_treating_now')
     missing = release_missing(actor, release)
     if missing:
         return _deny('lift_hold', actor, role, patient, 'incomplete_release', missing=missing)
