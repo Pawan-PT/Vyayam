@@ -3,6 +3,7 @@
 One test class per Phase-1 C-item (named test_da_c<N>_* so they are
 greppable against DEEP_AUDIT_REPORT.md).
 """
+from strength_app.tests.test_step3a_back_lane import pass_presession  # step 6b
 from datetime import date, timedelta
 
 from django.test import TestCase
@@ -388,6 +389,7 @@ class TestDAC13InputValidation(TestCase):
         session = self.client.session
         session['v1_exercise_results'] = []
         session.save()
+        pass_presession(self.client)  # step 6b: a session write needs the check
         resp = self.client.post(reverse('v1_post_session_feedback'), data={
             'perceived_difficulty': 'just_right',
             'pain_severity': 'lots',
@@ -437,6 +439,7 @@ class TestDAF1PerExercisePain(TestCase):
             'pain_action': 'continue',
         }]
         session.save()
+        pass_presession(self.client)  # step 6b: a session write needs the check
         return self.client.post(reverse('v1_post_session_feedback'), data={
             'perceived_difficulty': 'just_right', 'pain_reported': 'mild',
             'session_rpe': '5',
@@ -973,6 +976,7 @@ class TestDAC12RepQualityHonesty(TestCase):
         }]
         session.save()
 
+        pass_presession(self.client)  # step 6b: a session write needs the check
         resp = self.client.post(reverse('v1_post_session_feedback'), data={
             'perceived_difficulty': 'just_right',
             'sleep_last_night': '7_to_8',

@@ -10,6 +10,7 @@ from django.views.static import serve as static_serve
 from . import views
 from . import v1_onboarding_views as views_onboard
 from . import v1_football_views as views_football
+from . import presession
 from . import v1_session_views as views_session
 from . import v1_progress_views as views_progress
 from . import v1_coach_views as views_coach
@@ -67,6 +68,7 @@ urlpatterns = [
     # V1 SESSION EXECUTION (8 patterns)
     # ========================================================================
     path('v1/dashboard/',                                   views_session.v1_dashboard,             name='v1_dashboard'),
+    path('v1/session/check/',                               presession.presession_check,            name='presession_check'),  # step 6b
     path('v1/session/',                                     views_session.v1_session_overview,      name='v1_session_overview'),
     path('v1/session/warmup/',                              views_session.v1_warmup,                    name='v1_warmup'),
     path('v1/session/warmup/exercise/<int:warmup_index>/', views_session.v1_execute_warmup_exercise,   name='v1_execute_warmup_exercise'),

@@ -76,6 +76,12 @@ def login(client, patient):
     s.save()
 
 
+def pass_presession(client):
+    """Step 6b: answer "no" to every pre-session question, through the real page."""
+    from strength_app.red_triggers import question_keys
+    return client.post(reverse('presession_check'), data={k: 'no' for k in question_keys()})
+
+
 class LaneBase:
     """Mixin; the concrete TestCase classes are built at the bottom."""
 
@@ -176,6 +182,7 @@ class TherapistPlan(LaneBase):
                               therapist_managed=True)
         self.link, self.rx = make_link(self.p, 'a')
         login(self.client, self.p)
+        pass_presession(self.client)  # step 6b: a therapist plan session needs the check
 
     def test_published_plan_runs_unchanged(self):
         data = generate_v1_session(self.p)
@@ -252,6 +259,7 @@ class Callers(LaneBase):
     def test_stored_session_not_reused_after_flag_added(self):
         p = make_patient('STORED')
         login(self.client, p)
+        pass_presession(self.client)  # step 6b
         r = self.client.get(reverse('v1_session_overview'))
         self.assertTrue(self.client.session['v1_session']['working_sets'])
         p.red_flags_json = ['elbow_tendinopathy']
@@ -388,6 +396,7 @@ class SingleExercisePaths(LaneBase):
     def test_healthy_user_unchanged(self):
         p = make_patient('LIBOK')
         login(self.client, p)
+        pass_presession(self.client)  # step 6b
         r = self.client.get(reverse('exercise_execute', args=[self._ex_id()]))
         self.assertEqual(r.status_code, 200)
         self.assertTemplateUsed(r, 'strength_app/v1_exercise_execute.html')
@@ -410,6 +419,7 @@ class Fix2Paths(LaneBase):
     def _healthy_then_flag(self, pid, flag):
         p = make_patient(pid)
         login(self.client, p)
+        pass_presession(self.client)  # step 6b
         self.client.get(reverse('v1_session_overview'))
         self.assertTrue(self.client.session['v1_session']['working_sets'])
         r = self.client.get(reverse('v1_cooldown'))

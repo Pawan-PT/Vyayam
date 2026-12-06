@@ -56,6 +56,7 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
+    'strength_app.presession.PreSessionGateMiddleware',  # step 6b
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 

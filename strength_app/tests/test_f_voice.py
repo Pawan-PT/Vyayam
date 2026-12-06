@@ -6,6 +6,7 @@ pickVoice ordering itself is covered by node
 (strength_app/tests/js/voice_core.test.mjs).
 """
 
+from strength_app.tests.test_step3a_back_lane import pass_presession  # step 6b
 from io import StringIO
 from pathlib import Path
 
@@ -28,6 +29,7 @@ class TestPhaseFVoiceWiring(TestCase):
         self.assertEqual(resp.status_code, 302, 'patient login failed')
 
     def test_camera_screen_uses_voice_core(self):
+        pass_presession(self.client)  # step 6b: a session write needs the check
         self.client.post(reverse('therapist_session_start'))
         resp = self.client.get(reverse('therapist_session_exercise', args=[0]))
         content = resp.content.decode('utf-8')

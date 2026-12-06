@@ -72,18 +72,20 @@ def linked_doctor(patient):
     return newest.doctor if newest is not None else None
 
 
-def refer_red(patient, urgency):
+def refer_red(patient, urgency, rule_ids=()):
     """Step 6a: an E-O2 referral after a red hold opens. Never raises and never
     touches the hold, which stands whatever happens here. source_note carries
-    the rule id only: the trigger key stays in the HoldRecord (A s5_25)."""
+    the rule id only: the trigger key stays in the HoldRecord (A s5_25).
+    Step 6b: rule_ids (the trigger rules, e.g. E-F2) follow 'E-O2'."""
+    note = ' '.join(['E-O2'] + [str(r) for r in rule_ids])[:200]
     try:
         doctor = linked_doctor(patient)
         if doctor is None:
             return _deny('referral_create', None, av.SYSTEM, patient, 'no_linked_doctor',
-                         rule_id='E-O2')
+                         rule_id='E-O2', source_note=note)
         from django.db import transaction
         with transaction.atomic():  # a failure here cannot undo the hold
-            return create(patient, doctor, 'E-O2', urgency, source_note='E-O2')
+            return create(patient, doctor, 'E-O2', urgency, source_note=note)
     except Exception as exc:  # the hold must stand; record why no referral
         try:
             _deny('referral_create', None, av.SYSTEM, patient, 'error',

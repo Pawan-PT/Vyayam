@@ -7,6 +7,7 @@ fields are back-dated with .update()) so the dict is deterministic.
 """
 
 import json
+from strength_app.tests.test_step3a_back_lane import pass_presession  # step 6b
 from datetime import datetime, timedelta
 from io import StringIO
 from zoneinfo import ZoneInfo
@@ -367,9 +368,11 @@ class TestR2TriggersHTTP(TestCase):
         call_command('seed_therapist_demo', stdout=StringIO())
         self.client.post(reverse('patient_login'),
                          {'phone': '9000000001', 'password': 'patient'})
+        pass_presession(self.client)  # step 6b: a session write needs the check
         self.client.post(reverse('therapist_session_start'))
 
     def test_completion_trigger_creates_complete_report(self):
+        pass_presession(self.client)  # step 6b: a session write needs the check
         resp = self.client.post(reverse('therapist_session_complete'),
                                 {'overall_pain': 1})
         self.assertEqual(resp.status_code, 302)
@@ -393,6 +396,7 @@ class TestR2TriggersHTTP(TestCase):
         self.assertIn('rep 4', safety[0]['text'])
 
     def test_finished_safety_net_is_idempotent(self):
+        pass_presession(self.client)  # step 6b: a session write needs the check
         self.client.post(reverse('therapist_session_complete'),
                          {'overall_pain': 0})
         self.assertEqual(SessionReport.objects.count(), 1)

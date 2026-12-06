@@ -4,6 +4,7 @@ S7 checkpoints, and SPINE_SPEC tests 15, 16, 17."""
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from strength_app.tests.test_step3a_back_lane import pass_presession
 from strength_app.models import SessionFeedback
 from strength_app.rtp import availability as av
 from strength_app.rtp.models import AuditLog, AvailabilityStatus, InjuryEpisode
@@ -22,6 +23,7 @@ class Tier2Base(TestCase):
         s['patient_id'] = self.athlete.patient_id
         s['v1_exercise_results'] = []
         s.save()
+        pass_presession(self.client)  # step 6b: a session write needs the check
 
     def open_episode(self):
         return InjuryEpisode.objects.create(patient=self.athlete, opened_by=self.therapist)
@@ -29,6 +31,7 @@ class Tier2Base(TestCase):
     def submit(self, **extra):
         data = {'perceived_difficulty': 'just_right', 'pain_reported': 'none'}
         data.update(extra)
+        pass_presession(self.client)  # step 6b: each session write uses one check
         resp = self.client.post(reverse('v1_post_session_feedback'), data=data)
         self.assertEqual(resp.status_code, 302)
         return SessionFeedback.objects.filter(patient=self.athlete).order_by('-pk').first()

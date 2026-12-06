@@ -169,7 +169,7 @@ class TestReferralStorage(ReferralBase):
                 rel = path.relative_to(root).as_posix()
                 if '/tests/' in rel or rel.endswith('rtp/referral.py'):
                     continue
-                if rel == 'strength_app/v1_onboarding_views.py':
+                if rel in ('strength_app/v1_onboarding_views.py', 'strength_app/presession.py'):
                     text = path.read_text(encoding='utf-8')
                     self.assertNotIn('referral.create', text)
                     self.assertIn('referral.refer_red(', text)

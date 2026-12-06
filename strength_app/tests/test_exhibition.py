@@ -1,6 +1,7 @@
 """Exhibition pages: flag, anonymous access, nothing stored, full_squats only."""
 import hashlib
 import re
+from strength_app.tests.test_step3a_back_lane import pass_presession  # step 6b
 from pathlib import Path
 
 from django.apps import apps
@@ -45,6 +46,7 @@ class ExhibitionFlagOffTests(TestCase):
         s = self.client.session
         s['patient_id'] = patient.patient_id
         s.save()
+        pass_presession(self.client)  # step 6b: the overview is a session start
         self.client.get(reverse('v1_session_overview'))  # stores the session
         url = reverse('v1_execute_exercise', args=[0])
 
