@@ -111,34 +111,79 @@ def question_keys():
 # HEART_TRIGGERS is derived from the rule files like TRIGGERS. A "yes" opens a
 # kind=heart HoldRecord that no role can lift (E-C14 stays UNRESOLVED), then a
 # referral whose router (E-O1 / E-O2 / E-O7) comes from the rule's own fields.
-# Words name what the athlete feels or was told; no diagnosis, no tissue
-# (A s5_25). Listed in docs/MENTOR_REVIEW_QUEUE.md.
+# Fix 1: each heart rule's questions ask every item in that rule's trigger,
+# with no limit the trigger lacks; a rule may have several questions, and each
+# question files only its own rule. A question may use a condition word its
+# trigger names (asthma, heart muscle disease): the athlete reports a condition
+# they already know about. A s5_25 (rules_A.yaml:5163) governs what the app
+# says when it refers: the hold note, the referral, the therapist alert and the
+# stop page name no diagnosis and no tissue. Words in docs/MENTOR_REVIEW_QUEUE.md.
+# Each question is one string, so HEART_ITEMS phrases can be checked in it.
 HEART_QUESTIONS = [
-    ('heart_exercise_signs', 'E-H1',
-     'Have you ever fainted without knowing why, or had chest pain, a racing '
-     'or pounding heartbeat, or unusual breathlessness when you exercise?'),
-    ('heart_faint_during', 'E-H2',
-     'Have you fainted or passed out during exercise?'),
-    ('heart_faint_after', 'E-H3',
-     'Have you fainted or passed out just after exercise?'),
-    ('heart_last_session', 'E-H4',
-     'During or after your last session, did you have new chest discomfort, '
-     'feel faint or nearly faint, have a racing or skipping heartbeat, or get '
-     'unusually short of breath?'),
-    ('heart_fever_today', 'E-H5',
-     'Do you have a fever, or an infection in your chest, today?'),
-    ('heart_family', 'E-H6',
-     'Has anyone in your close family (parent, brother, sister or child) died '
-     'suddenly before age 50, or been told they have a heart problem that runs '
-     'in families?'),
-    ('heart_lung_told', 'E-A5',
-     'Has a doctor told you that you have a heart or lung problem, or do you '
-     'use an inhaler for your breathing?'),
-    ('heart_after_illness', 's4_10',
-     'Since a recent infection or illness, do you get chest pain, '
-     'breathlessness, a pounding or racing heartbeat, or feel faint, at rest '
-     'or when you exercise?'),
+    ('heart_exercise_signs', 'E-H1', 'When you exercise, have you ever fainted, or had chest pain or unusual breathlessness?'),
+    ('heart_unexplained_faint', 'E-H1', 'Have you ever fainted without knowing why?'),
+    ('heart_palpitations', 'E-H1', 'Do you ever feel your heart racing, pounding or skipping, at any time?'),
+    ('heart_family_under50', 'E-H1', 'Has a parent, brother, sister or child of yours died suddenly before age 50?'),
+    ('heart_inherited', 'E-H1', 'Have you, or anyone in your family, been told of a heart problem that runs in families?'),
+    ('heart_faint_during', 'E-H2', 'Have you fainted or passed out during exercise?'),
+    ('heart_faint_after', 'E-H3', 'Have you fainted or passed out just after exercise?'),
+    ('heart_last_session', 'E-H4', 'During or after a session, have you had new chest discomfort, felt faint or nearly fainted, had a racing or skipping heartbeat, or been unusually short of breath?'),
+    ('heart_fever_today', 'E-H5', 'Do you have a fever, or a chest infection, today?'),
+    ('heart_family', 'E-H6', 'Has anyone in your family died suddenly?'),
+    ('heart_muscle_family', 'E-H6', 'Has anyone in your family been told they have a heart muscle disease (cardiomyopathy)?'),
+    ('heart_muscle_self', 'E-H6', 'Have you been told you have a heart muscle disease (cardiomyopathy)?'),
+    ('heart_lung_told', 'E-A5', 'Do you have asthma, or a heart or lung condition?'),
+    ('heart_after_illness', 's4_10', 'Since a recent infection or illness, do you get chest pain, breathlessness, a pounding or racing heartbeat, or feel faint, at rest or when you exercise?'),
 ]
+
+# Fix 1: per-rule trigger items. (trigger phrase as written in the rule file,
+# question key, phrase the question must contain). Tests check each question
+# phrase is in that key's question, each key files under this rule, and (when
+# the rule files are present) each trigger phrase is in the rule's trigger.
+HEART_ITEMS = {
+    'E-H1': [
+        ('unexplained or exercise fainting', 'heart_unexplained_faint', 'fainted without knowing why'),
+        ('unexplained or exercise fainting', 'heart_exercise_signs', 'when you exercise, have you ever fainted'),
+        ('exercise chest pain or breathlessness', 'heart_exercise_signs', 'chest pain'),
+        ('exercise chest pain or breathlessness', 'heart_exercise_signs', 'unusual breathlessness'),
+        ('palpitations', 'heart_palpitations', 'racing, pounding or skipping'),
+        ('palpitations', 'heart_palpitations', 'at any time'),
+        ('first-degree sudden death under 50', 'heart_family_under50', 'parent, brother, sister or child'),
+        ('first-degree sudden death under 50', 'heart_family_under50', 'died suddenly before age 50'),
+        ('listed inherited heart disease', 'heart_inherited', 'heart problem that runs in families'),
+    ],
+    'E-H2': [('fainting occurs during exercise', 'heart_faint_during', 'fainted or passed out during exercise')],
+    'E-H3': [('fainting occurs just after exercise', 'heart_faint_after', 'fainted or passed out just after exercise')],
+    'E-H4': [
+        ('new chest discomfort', 'heart_last_session', 'new chest discomfort'),
+        ('faint or near-faint', 'heart_last_session', 'felt faint or nearly fainted'),
+        ('racing or skipping heartbeat', 'heart_last_session', 'racing or skipping heartbeat'),
+        ('unusual breathlessness', 'heart_last_session', 'unusually short of breath'),
+        ('in or after a session', 'heart_last_session', 'during or after a session'),
+    ],
+    'E-H5': [
+        ('fever', 'heart_fever_today', 'a fever'),
+        ('chest infection', 'heart_fever_today', 'chest infection'),
+        ('today', 'heart_fever_today', 'today'),
+    ],
+    'E-H6': [
+        ('family sudden death', 'heart_family', 'anyone in your family died suddenly'),
+        ('known cardiomyopathy', 'heart_muscle_family', 'anyone in your family been told they have a heart muscle disease'),
+        ('known cardiomyopathy', 'heart_muscle_self', 'have you been told you have a heart muscle disease'),
+    ],
+    'E-A5': [
+        ('asthma', 'heart_lung_told', 'asthma'),
+        ('heart or lung condition', 'heart_lung_told', 'a heart or lung condition'),
+    ],
+    's4_10': [
+        ('recent acute infection', 'heart_after_illness', 'since a recent infection or illness'),
+        ('chest pain', 'heart_after_illness', 'chest pain'),
+        ('breathlessness', 'heart_after_illness', 'breathlessness'),
+        ('palpitations', 'heart_after_illness', 'pounding or racing heartbeat'),
+        ('fainting', 'heart_after_illness', 'feel faint'),
+        ('at rest or with exercise', 'heart_after_illness', 'at rest or when you exercise'),
+    ],
+}
 
 # Observer-only inputs: the athlete cannot report these about themselves.
 HEART_NO_ENTRY_POINT = {

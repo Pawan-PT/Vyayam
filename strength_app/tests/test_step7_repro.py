@@ -9,9 +9,12 @@ from django.urls import reverse
 from strength_app.rtp.models import HoldRecord
 from strength_app.tests.test_step3a_back_lane import login, make_patient
 
-REPRO_HEART = [('heart_exercise_signs', 'E-H1'), ('heart_faint_during', 'E-H2'),
+REPRO_HEART = [('heart_exercise_signs', 'E-H1'), ('heart_unexplained_faint', 'E-H1'),
+               ('heart_palpitations', 'E-H1'), ('heart_family_under50', 'E-H1'),
+               ('heart_inherited', 'E-H1'), ('heart_faint_during', 'E-H2'),
                ('heart_faint_after', 'E-H3'), ('heart_last_session', 'E-H4'),
                ('heart_fever_today', 'E-H5'), ('heart_family', 'E-H6'),
+               ('heart_muscle_family', 'E-H6'), ('heart_muscle_self', 'E-H6'),
                ('heart_lung_told', 'E-A5'), ('heart_after_illness', 's4_10')]
 
 
@@ -19,8 +22,8 @@ class _Repro:
     def test_repro_heart_yes_opens_heart_hold(self):
         from strength_app.red_triggers import question_keys
         for key, rule in REPRO_HEART:
-            with self.subTest(rule=rule):
-                p = make_patient(('7R%s%s' % (self.tag, rule.replace('-', '').replace('_', '')))[:20])
+            with self.subTest(key=key):
+                p = make_patient(('7R%s%s' % (self.tag, key.replace('heart_', '').replace('_', '')))[:20])
                 login(self.client, p)
                 data = {k: 'no' for k in question_keys()}
                 data[key] = 'yes'

@@ -45,8 +45,10 @@ def session_rows():
 
 class TestHeartDerivedSet(TestCase):
     def test_every_heart_rule_is_asked_or_parked_once(self):
+        # Fix 1: a rule may have several questions; each key is unique.
         asked = [r for _, r, _ in rt.HEART_QUESTIONS]
-        self.assertEqual(len(asked), len(set(asked)))
+        keys = [k for k, _, _ in rt.HEART_QUESTIONS]
+        self.assertEqual(len(keys), len(set(keys)))
         self.assertEqual(set(asked) | set(rt.HEART_NO_ENTRY_POINT), set(rt.heart_ids()))
         self.assertEqual(set(asked) & set(rt.HEART_NO_ENTRY_POINT), set())
         self.assertIn('s4_01', rt.HEART_NO_ENTRY_POINT)
@@ -239,11 +241,17 @@ class TestNoReleaseRtpOn(_NoRelease, TestCase):
 
 
 class TestHeartWords(TestCase):
+    # Fix 1: a question may use a condition word its own trigger names (E-A5
+    # asthma; E-H6 cardiomyopathy, asked as heart muscle disease). No other.
+    TRIGGER_WORDS = {'E-A5': ('asthma',), 'E-H6': ('cardiomyopathy', 'disease', 'muscle')}
+
     def test_heart_questions_name_no_diagnosis_or_tissue(self):
-        for _, _, q in rt.HEART_QUESTIONS:
+        for _, rule, q in rt.HEART_QUESTIONS:
             low = q.lower()
+            allowed = self.TRIGGER_WORDS.get(rule, ())
             for word in DIAGNOSIS_WORDS + TISSUE_WORDS + HEART_DIAGNOSIS_WORDS:
-                self.assertNotIn(word, low, (word, q[:40]))
+                if word not in allowed:
+                    self.assertNotIn(word, low, (word, q[:40]))
         for key in list(rt.ONBOARDING_HEART_KEYS) + [k for k, _, _ in rt.HEART_QUESTIONS]:
             self.assertNotIn(key, ' '.join(q for _, _, q in rt.HEART_QUESTIONS))
 
