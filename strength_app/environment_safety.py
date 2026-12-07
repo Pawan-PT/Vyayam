@@ -154,6 +154,39 @@ def air_note(patient, pitch=False):
     return ''
 
 
+def stamp_result(patient, result):
+    """Fix 2: mark a saved exercise result with its athlete and save time,
+    so a red AQI day can tell today's results from older ones."""
+    result['aqi_pid'] = patient.pk
+    result['saved_at'] = timezone.now().isoformat()
+    return result
+
+
+def red_day_results(patient, results):
+    """Fix 2 (step9_recheck #1, conductor ruling): on a red AQI day, only the
+    results this athlete saved today (timezone.localdate(), the date the AQI
+    check uses) no later than when today's reading was entered (a save is
+    refused once the reading exists, and the clock can repeat a tick). Everything else (an
+    older day, another athlete, no stamp) is dropped."""
+    from datetime import datetime
+    row = current_reading(patient)
+    if row is None:
+        return []
+    today = timezone.localdate()
+    kept = []
+    for res in results or []:
+        if not isinstance(res, dict) or res.get('aqi_pid') != patient.pk:
+            continue
+        try:
+            at = datetime.fromisoformat(str(res.get('saved_at')))
+        except ValueError:
+            continue
+        if at.tzinfo is None or timezone.localdate(at) != today or at > row.entered_at:
+            continue
+        kept.append(res)
+    return kept
+
+
 def stopped_session(patient, stop):
     """The v1 session dict for a red AQI day: no exercises, the rule's words.
     The lane label is 'air', never the arbiter's red."""

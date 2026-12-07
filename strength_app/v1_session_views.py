@@ -150,9 +150,22 @@ def _get_or_refresh_session_data(request, patient):
 
     request.session['v1_session'] = data
     request.session['v1_session_date'] = today_str
-    if data.get('safety_lane') != 'air':  # step 9 fix 1: keep results saved before a red AQI reading
+    if data.get('safety_lane') == 'air':  # step 9 fix 2: keep only this athlete's results saved today before the red reading
+        from .environment_safety import red_day_results
+        request.session['v1_exercise_results'] = red_day_results(
+            patient, request.session.get('v1_exercise_results'))
+    else:
         request.session['v1_exercise_results'] = []
     return data
+
+
+def _todays_workout(patient, workout_id):
+    """Step 9 fix 2: the feedback write this athlete made today, else False."""
+    from django.utils import timezone
+    if not workout_id:
+        return False
+    row = WorkoutSession.objects.filter(pk=workout_id, patient=patient).first()
+    return bool(row and timezone.localdate(row.session_date) == timezone.localdate())
 
 
 def _pattern_to_category(pattern):
@@ -781,7 +794,8 @@ def v1_save_exercise_result(request):
         'pain_action':          str(data.get('pain_action', 'continue'))[:30],
         'skipped':              bool(data.get('skipped', False)),
     }
-    results.append(result)
+    from .environment_safety import stamp_result  # step 9 fix 2: athlete and save time
+    results.append(stamp_result(patient, result))
     request.session['v1_exercise_results'] = results
     request.session.modified = True
 
@@ -1025,9 +1039,14 @@ def v1_post_session_feedback(request):
     # feedback writes only the results saved before the stop (saves are
     # refused after it), with their pain reports. With none, nothing is
     # written: no session row carries only the feedback.
-    if _air_stop(patient) and not request.session.get('v1_exercise_results'):
+    # Fix 2: only this athlete's results saved today before the red reading.
+    if _air_stop(patient):
+        from .environment_safety import red_day_results
         from .environment_safety import stop_response as air_stop_response
-        return air_stop_response(request, patient)
+        kept = red_day_results(patient, request.session.get('v1_exercise_results'))
+        request.session['v1_exercise_results'] = kept
+        if not kept:
+            return air_stop_response(request, patient)
 
     session_data = request.session.get('v1_session', {})
 
@@ -1197,7 +1216,7 @@ def v1_session_complete(request):
     from .safety_arbiter import stops  # step 5: red, hold or back lane
     if stops(patient):
         return redirect('v1_session_overview')
-    if _air_stop(patient) and not request.session.get('v1_workout_id'):  # step 9 fix 1
+    if _air_stop(patient) and not _todays_workout(patient, request.session.get('v1_workout_id')):  # step 9 fix 1, 2
         return redirect('v1_session_overview')
 
     feedback_id  = request.session.get('v1_feedback_id')
