@@ -180,6 +180,8 @@ class PrescriptionItem(models.Model):
     reps = models.IntegerField(default=10)
     load = models.CharField(max_length=80, blank=True, default='BW')
     rest_seconds = models.IntegerField(default=60)
+    # Seconds to hold each rep at the end of the movement. 0 = no hold.
+    hold_seconds = models.PositiveSmallIntegerField(default=0)
     tempo = models.CharField(max_length=40, blank=True, default='')
     notes = models.TextField(blank=True, default='')
     # Pain (0-10) at or above which THIS exercise auto-skips mid-session.

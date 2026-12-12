@@ -39,6 +39,7 @@
           <div style="font-weight:700; font-size:.94rem;">{{ x.name }}</div>
           <div style="font-size:.78rem; color:#555; margin-top:2px;">
             {{ x.item.sets }} sets × {{ x.item.reps }} reps
+            {% if x.item.hold_seconds %} · hold {{ x.item.hold_seconds }}s{% endif %}
             {% if x.equipment and x.equipment != "None" and x.equipment != "—" %} · {{ x.equipment }}{% endif %}
             · {{ x.item.rest_seconds }}s rest
             {% if x.item.load and x.item.load != "BW" %} · {{ x.item.load }}{% endif %}

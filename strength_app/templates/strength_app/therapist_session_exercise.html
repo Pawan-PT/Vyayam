@@ -51,6 +51,7 @@
   <div style="background:#fafbfa; border:1px solid #ececec; border-radius:12px; padding:12px 14px;">
     <div class="ts-row-kv"><span>Sets</span><strong>{{ item.sets }}</strong></div>
     <div class="ts-row-kv"><span>Reps</span><strong>{{ item.reps }}</strong></div>
+    {% if item.hold_seconds %}<div class="ts-row-kv"><span>Hold each rep</span><strong>{{ item.hold_seconds }}s</strong></div>{% endif %}
     <div class="ts-row-kv"><span>Load</span><strong>{{ item.load|default:"BW" }}</strong></div>
     <div class="ts-row-kv"><span>Rest between sets</span><strong>{{ item.rest_seconds }}s</strong></div>
     {% if item.tempo %}<div class="ts-row-kv"><span>Tempo</span><strong>{{ item.tempo }}</strong></div>{% endif %}

@@ -79,7 +79,7 @@
             <div class="t-rx-row__num">{{ forloop.counter }}</div>
             <div class="t-rx-row__id">
               <div class="t-rx-row__name">{{ item.exercise_name }}</div>
-              <div class="t-rx-row__sub">{{ item.sets }} × {{ item.reps }} · {{ item.load }} · rest {{ item.rest_seconds }}s{% if item.tempo %} · {{ item.tempo }}{% endif %}</div>
+              <div class="t-rx-row__sub">{{ item.sets }} × {{ item.reps }}{% if item.hold_seconds %} · hold {{ item.hold_seconds }}s{% endif %} · {{ item.load }} · rest {{ item.rest_seconds }}s{% if item.tempo %} · {{ item.tempo }}{% endif %}</div>
             </div>
             <i class="fas fa-play-circle" style="color:var(--primary); font-size:1.4rem;"></i>
           </div>
@@ -181,6 +181,21 @@
   </div>
 
   <div style="display:flex; flex-direction:column; gap:12px;">
+    <div class="t-card" id="builder-protocols">
+      <div class="t-card-title">Pre-existing protocols</div>
+      {% for p in protocols %}
+      <div class="t-suggest">
+        <div class="t-suggest__title">
+          <i class="fas fa-layer-group" style="color:var(--primary);"></i>
+          <strong>{{ p.name }}</strong>
+        </div>
+        <div class="t-suggest__body">{{ p.names|join:" · " }}</div>
+        <button class="t-btn t-btn--outline t-btn--sm" type="button" data-protocol-id="{{ p.protocol_id }}"><i class="fas fa-plus"></i> Add all {{ p.items|length }}</button>
+        <div class="t-suggest__body" data-protocol-status="{{ p.protocol_id }}" role="status" aria-live="polite"></div>
+      </div>
+      {% endfor %}
+      <p style="font-size:.74rem; color:var(--muted); margin:0;">One click adds every exercise. Then set sets, reps, hold and rest for each one before you publish.</p>
+    </div>
     <div class="t-card">
       <div class="t-card-title">AI suggestions</div>
       <div class="t-suggest">
@@ -732,12 +747,14 @@
 {% block extra_scripts %}
 {% if tab == 'builder' %}
 {{ rx_items_data|json_script:"rx-items-data" }}
+{{ protocols|json_script:"builder-protocols-data" }}
 <script>
 (function() {
   const csrf = "{{ csrf_token }}";
   const linkId = "{{ link.id }}";
   const week = parseInt("{{ current_week }}", 10) || 1;  // C19
   const initial = JSON.parse(document.getElementById('rx-items-data').textContent);
+  const protocols = JSON.parse(document.getElementById('builder-protocols-data').textContent);
   const catalog = {
     {% for e in catalog %}"{{ e.exercise_id }}": {name: "{{ e.name|escapejs }}", pattern: "{{ e.movement_pattern|escapejs }}", equipment: "{{ e.equipment|escapejs }}"}{% if not forloop.last %},{% endif %}
     {% endfor %}
@@ -760,7 +777,11 @@
   function refreshSummary() {
     countEl.textContent = stack.length;
     sumCount.textContent = stack.length;
-    const seconds = stack.reduce((a, x) => a + (parseInt(x.sets,10)||0) * 30 + (parseInt(x.sets,10)||0) * (parseInt(x.rest_seconds,10)||0), 0);
+    const seconds = stack.reduce((a, x) => {
+      const sets = parseInt(x.sets, 10) || 0;
+      return a + sets * 30 + sets * (parseInt(x.rest_seconds, 10) || 0)
+        + sets * (parseInt(x.reps, 10) || 0) * (parseInt(x.hold_seconds, 10) || 0);
+    }, 0);
     sumTime.textContent = stack.length ? Math.round(seconds / 60) + ' min' : '—';
     const patterns = [...new Set(stack.map(x => (catalog[x.exercise_id] || {}).pattern).filter(Boolean))];
     sumPatterns.textContent = patterns.length ? patterns.join(' · ') : '—';
@@ -790,6 +811,7 @@
             <span class="t-pill t-pill--neutral">${esc(meta.pattern)}</span>
             <span class="t-presc-field"><span class="k">Sets:</span><input data-k="sets" class="w-narrow" value="${esc(item.sets)}"/></span>
             <span class="t-presc-field"><span class="k">Reps:</span><input data-k="reps" class="w-narrow" value="${esc(item.reps)}"/></span>
+            <span class="t-presc-field"><span class="k" title="Seconds to hold each rep. 0 = no hold.">Hold (s):</span><input data-k="hold_seconds" class="w-narrow" value="${esc(item.hold_seconds || 0)}"/></span>
             <span class="t-presc-field"><span class="k">Load:</span><input data-k="load" class="w-wide" value="${esc(item.load)}"/></span>
             <span class="t-presc-field"><span class="k">Rest (s):</span><input data-k="rest_seconds" value="${esc(item.rest_seconds)}"/></span>
             <span class="t-presc-field"><span class="k" title="Patient's usual pain on this exercise (0-10). Auto-skips only if reported pain is ABOVE this. Blank = default 5.">Usual pain:</span><input data-k="pain_stop_threshold" type="number" min="1" max="10" value="${esc(item.pain_stop_threshold || '')}" placeholder="5" style="width:52px;"/></span>
@@ -833,10 +855,42 @@
       exercise_id: id,
       exercise_name: meta.name,
       movement_pattern: meta.pattern,
-      sets: 3, reps: 10, load: 'BW', rest_seconds: 60, tempo: '', notes: '', pain_stop_threshold: ''
+      sets: 3, reps: 10, hold_seconds: 0, load: 'BW', rest_seconds: 60, tempo: '', notes: '', pain_stop_threshold: ''
     });
     render();
   };
+
+  // Pre-existing protocols: one click appends every protocol exercise not
+  // already in this week, with the protocol's starting doses.
+  function addProtocol(pid) {
+    const p = protocols.find(x => x.protocol_id === pid);
+    if (!p) return;
+    const have = new Set(stack.map(x => x.exercise_id));
+    let added = 0;
+    p.items.forEach(it => {
+      const meta = catalog[it.exercise_id];
+      if (!meta || have.has(it.exercise_id)) return;
+      stack.push({
+        key: 'k' + Date.now() + Math.random(),
+        exercise_id: it.exercise_id,
+        exercise_name: meta.name,
+        movement_pattern: meta.pattern,
+        sets: it.sets, reps: it.reps, hold_seconds: it.hold_seconds, load: 'BW',
+        rest_seconds: it.rest_seconds, tempo: '', notes: '', pain_stop_threshold: ''
+      });
+      added++;
+    });
+    render();
+    const status = document.querySelector('[data-protocol-status="' + pid + '"]');
+    if (status) {
+      status.textContent = added
+        ? 'Added ' + added + ' exercise' + (added === 1 ? '' : 's') + '. Set the doses, then publish.'
+        : 'Already in this week.';
+    }
+  }
+  document.querySelectorAll('[data-protocol-id]').forEach(btn => {
+    btn.addEventListener('click', () => addProtocol(btn.dataset.protocolId));
+  });
 
   document.getElementById('builder-add').addEventListener('click', () => {
     const lib = document.getElementById('builder-library');

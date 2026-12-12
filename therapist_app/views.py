@@ -27,7 +27,7 @@ from django.views.decorators.http import require_POST
 
 from strength_app.rate_limiter import rate_limit
 
-from .exercise_catalog import EXERCISES, EXERCISES_BY_ID, PATTERNS
+from .exercise_catalog import EXERCISES, EXERCISES_BY_ID, PATTERNS, PROTOCOLS
 from .models import (
     Prescription,
     PrescriptionItem,
@@ -495,7 +495,8 @@ def copy_previous_week(request, link_id):
             exercise_id=item.exercise_id, exercise_name=item.exercise_name,
             movement_pattern=item.movement_pattern,
             sets=item.sets, reps=item.reps, load=item.load,
-            rest_seconds=item.rest_seconds, tempo=item.tempo, notes=item.notes,
+            rest_seconds=item.rest_seconds, hold_seconds=item.hold_seconds,
+            tempo=item.tempo, notes=item.notes,
             pain_stop_threshold=item.pain_stop_threshold,
         )
     # new week starts as an unpublished draft
@@ -856,6 +857,7 @@ def patient_detail(request, link_id):
                 'reps': i.reps,
                 'load': i.load,
                 'rest_seconds': i.rest_seconds,
+                'hold_seconds': i.hold_seconds,
                 'tempo': i.tempo,
                 'notes': i.notes,
                 'pain_stop_threshold': i.pain_stop_threshold,
@@ -863,6 +865,10 @@ def patient_detail(request, link_id):
             for i in rx_items
         ],
         'catalog': EXERCISES,
+        'protocols': [
+            {**p, 'names': [EXERCISES_BY_ID[x['exercise_id']]['name'] for x in p['items']]}
+            for p in PROTOCOLS
+        ],
         'history_sessions': history_sessions,
         'history_seed': history_seed,
         # B-X3 (2026-07 exam): 'messages' shadowed django.contrib.messages —
@@ -1048,6 +1054,7 @@ def save_program(request, link_id):
                     reps=_safe_int(item.get('reps'), 10, 1, 100),
                     load=str(item.get('load') or 'BW'),
                     rest_seconds=_safe_int(item.get('rest_seconds') or item.get('rest'), 60, 0, 600),
+                    hold_seconds=_safe_int(item.get('hold_seconds'), 0, 0, 300),
                     tempo=str(item.get('tempo') or ''),
                     notes=str(item.get('notes') or ''),
                     # D2: keep an explicit 0 (skip above ANY pain); only

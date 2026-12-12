@@ -519,3 +519,27 @@ class TestG0ExhibitionJS(InlineJSAuditMixin, TestCase):
         self.audit_page(reverse('exhibition_games'), 'exhibition games')
         self.audit_page(reverse('exhibition_progression'), 'exhibition progression')
         self.assert_all_js_clean(min_scripts=5)
+
+
+@unittest.skipUnless(NODE, 'node is required for inline-JS syntax checking')
+class TestG0TherapistBuilderJS(InlineJSAuditMixin, TestCase):
+    """Program Builder tab (2026-12 lower back protocol): protocol data enters
+    the page only through json_script, and the builder's inline script still
+    parses with a hostile seeded note on a prescription item."""
+
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+        call_command('seed_therapist_demo', stdout=StringIO())
+        item = PrescriptionItem.objects.order_by('order').first()
+        item.notes = 'Both sides — go "slow". </script><script>alert(1)'
+        item.save(update_fields=['notes'])
+        self.link = item.prescription.link
+        self.client.force_login(self.link.therapist.user)
+
+    def test_g0_builder_tab_inline_js_parses(self):
+        url = reverse('therapist_patient_detail', args=[self.link.id]) + '?tab=builder'
+        resp = self.audit_page(url, 'therapist builder')
+        self.assertIn(b'id="builder-protocols-data"', resp.content)
+        self.assertNotIn(b'</script><script>alert(1)', resp.content)
+        self.assert_all_js_clean(min_scripts=1)
