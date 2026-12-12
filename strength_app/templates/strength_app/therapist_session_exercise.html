@@ -21,9 +21,11 @@
   <div class="video-frame" style="margin-bottom:14px;">
     {% if enriched.local_video %}
       {% load static %}
-      {# Filmed demo — server-side scan guarantees the file exists; onerror is
+      {% comment %}Filmed demo — server-side scan guarantees the file exists; onerror is
          a belt-and-braces fallback (stale scan cache) that swaps to the
-         same placeholder instead of a broken player. #}
+         same placeholder instead of a broken player. (Django's hash-brace
+         comment is single-line only; a multi-line one renders as page
+         text.){% endcomment %}
       <video controls muted playsinline preload="metadata" loop
              style="position:absolute; inset:0; width:100%; height:100%; object-fit:contain;"
              onerror="this.style.display='none'; document.getElementById('video-demo-fallback').style.display='flex';">
@@ -65,8 +67,8 @@
 </div>
 
 {% if pacer_mode %}
-{# Part 4C: honest count-along pacer — visual pacing only, logs nothing.
-   These exercises are guided by design (see catalog descriptions). #}
+{% comment %}Part 4C: honest count-along pacer — visual pacing only, logs nothing.
+   These exercises are guided by design (see catalog descriptions).{% endcomment %}
 <div class="ts-card" style="margin-bottom:14px;">
   <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
     <div style="font-weight:700;">Count-along pacer</div>

@@ -158,6 +158,9 @@ class TestPatientWalksTheProtocol(_SeededTherapistMixin, TestCase):
                 self.assertIn('"glute_bridge"', html)
             else:
                 self.assertIn('strength_app/therapist_session_exercise.html', templates)
+                # A multi-line {# #} is not a Django comment: it leaked as
+                # visible text above the demo clip until 2026-12.
+                self.assertNotIn('{#', html)
                 self.assertIn(f"videos/{entry['v2_exercise_key']}.mp4", html)
                 self.assertIn(entry['description'][:40], html)
                 if x['hold_seconds']:
