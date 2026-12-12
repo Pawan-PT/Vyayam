@@ -553,11 +553,13 @@ class TestPhase4VideoModeAutoDetect(TestCase):
         'bulgarian_split_squats', 'clamshells', 'db_shoulder_press_rx',
         'dead_bug', 'dumbbell_rowing', 'full_squats', 'glute_bridge',
         'goblet_squat', 'knee_to_chest_rx', 'lateral_bound_and_stick',
-        'lateral_lunges', 'lunges', 'prone_knee_bend_rx', 'push_ups',
+        'lateral_lunges', 'lunges', 'pelvic_rotation',
+        'prone_hip_extension', 'prone_knee_bend_rx', 'push_ups',
         'sidelying_hip_abduction_rx', 'single_leg_balance_rx',
         'single_leg_hop_forward', 'single_leg_hop_lateral',
-        'single_leg_landing', 'single_leg_rdl', 'step_ups',
-        'straight_leg_raise_rx', 'tuck_jumps', 'wall_push_up', 'wall_sit_rx',
+        'single_leg_landing', 'single_leg_rdl', 'static_hip_adductors',
+        'step_ups', 'straight_leg_raise_rx', 'supine_hip_abduction_rx',
+        'tuck_jumps', 'wall_push_up', 'wall_sit_rx',
     ]
 
     def test_scan_returns_exactly_the_filmed_keys(self):
