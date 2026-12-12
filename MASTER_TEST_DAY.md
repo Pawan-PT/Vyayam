@@ -746,3 +746,19 @@ Needs `EXHIBITION_MODE=True`. Laptop at 1366 x 768 and at 1280 x 800, browser zo
 5. Scroll down from the hero: the title "How a plan changes" and every section below are the same as before.
 6. Compare the hero numbers with the symmetry table (Lunge row) and the "What changed" table (lunge row, Level and Weaker-side sets columns). They match.
 7. No red anywhere in the hero. With the flag off the page gives 404.
+
+## Part V — Lower back protocol: one-click add, hold field, patient walk
+
+Laptop for the therapist, phone 375 x 667 for the patient. Seeded demo (`seed_therapist_demo`): therapist `dr_shah` / `simple`, patient phone `9000000001` / `patient`.
+
+1. Therapist: open Anika, tab "Program Builder". The right column shows the card "Pre-existing protocols" with "Lower back protocol", its 8 exercise names, and the button "Add all 8".
+2. Click "Add all 8" once. Eight cards appear at the end of the list, in this order: Straight Leg Raise, Supine Hip Abduction, Adductor Squeeze, Glute Bridge, Knee to Chest, Side-lying Hip Abduction, Pelvic Rotation, Prone Hip Extension. The status line says "Added 8 exercises. Set the doses, then publish." The "Unsaved" pill shows.
+3. Click "Add all 8" again. Nothing new is added; the status line says "Already in this week."
+4. Each card has Sets, Reps, Hold (s), Load, Rest (s), Usual pain and Note. Change Straight Leg Raise to 2 sets, 12 reps, hold 8, rest 45. The Block summary's estimated duration goes up.
+5. Delete one card with the bin icon. Drag a card to a new place. Click "Publish to patient": the alert says the right number of exercises.
+6. Tab "Today": the protocol rows read like "2 × 12 · hold 8s · BW · rest 45s".
+7. Patient phone: log in, open Today. Each row shows sets × reps, "hold Ns" where a hold was set, and the rest.
+8. Start the session. On every guided exercise (all except Glute Bridge) the demo clip is the filmed one from Pawan's references, it loops, it is muted, and the controls work. The box lists Sets, Reps, "Hold each rep" (only when the hold is above 0), Load and Rest between sets. The text above matches what the clip shows.
+9. Glute Bridge opens the camera coach. Its reference clip (Video Mode) is Pawan's bridging rep, not the old drawn clip.
+10. "Copy last week" on the builder: the new week keeps every hold value.
+11. Known gaps to see, not bugs to file: the camera coach does not use the Hold value; Supine Hip Abduction from a side camera shows little movement; the clips still carry their burned-in titles.

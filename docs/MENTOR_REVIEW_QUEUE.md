@@ -97,3 +97,18 @@ safety/red class. Review before any flag flips:
 | pelvis_still | "Keep your pelvis still" |
 | press_even | "Press both arms up together" |
 | row_sit_tall | "Sit tall — pull with your back" |
+
+## Lower back protocol wording (2026-12 — GUIDED, patient-visible once deployed)
+
+Written from Pawan's 8 filmed demos. These are the `description` strings the
+patient reads on the guided screen (`therapist_app/exercise_catalog.py`).
+Review before the branch is deployed:
+
+| Exercise | Line | What is new |
+|---|---|---|
+| Supine Hip Abduction | `exercise_catalog.py:406` | Start position now matches the demo: hands on chest, other knee bent with the foot flat (was: both legs straight). The dark coach `supine_hip_abduction_rx` was built for the old start position — re-check it before any flag flip. |
+| Knee to Chest | `exercise_catalog.py:419` | Hands clasp around the knee (was: behind the thigh). Fixed "about 20 seconds" hold and "(Each rep = one ~20s hold.)" removed — the therapist's Hold field now sets the time. |
+| Side-lying Hip Abduction | `exercise_catalog.py:432` | Head rests on the lower arm; lift to about 30–45° (the demo's own on-screen text; was: about 45°). |
+| Adductor Squeeze (new) | `exercise_catalog.py:491` | Whole text. Hook lying, soft ball or pillow between the knees, squeeze, hold, relax. Says it is guided by design. |
+| Pelvic Rotation (new) | `exercise_catalog.py:504` | Whole text. Hook lying, hands behind head, both knees lowered side to side, shoulders down. "Each side counts as one rep." Pawan's list said "pelvic tilt"; the clip is titled and shows pelvic rotation. |
+| Prone Hip Extension (new) | `exercise_catalog.py:517` | Whole text. Face down, head on folded arms, tighten the buttock, lift one straight leg a few inches, hold, lower; hips flat. Pawan's list said "hip extension in supine"; the clip is prone. |

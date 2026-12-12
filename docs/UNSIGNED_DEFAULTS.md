@@ -229,3 +229,24 @@ Strings live in `strength_app/v1_exhibition_progression.py` (`TEXT`). None is si
 | why_none | No rule changed this row |
 
 Link text on `/exhibition/`: See how a plan changes. Page title: VYAYAM: How a plan changes. Week labels: "Week N", "Week 6 (latest)". Generated labels: "4 weeks ago: ..." and "Now: ..." prefixes in the Why column. Exercise names are the engine's own names.
+
+## Lower back protocol starting doses (2026-12)
+
+`PROTOCOLS` at `therapist_app/exercise_catalog.py:537`. One click in the Program
+Builder adds these; the therapist edits every value before publishing. None is
+signed off. Holds follow what the demo clips show (about 5 s, knee to chest
+about 10 s). Hold is per rep; rest is between sets.
+
+| Exercise | Sets | Reps | Hold (s) | Rest (s) |
+|---|---|---|---|---|
+| Straight Leg Raise | 3 | 10 | 5 | 30 |
+| Supine Hip Abduction | 3 | 10 | 0 | 30 |
+| Adductor Squeeze | 3 | 10 | 5 | 30 |
+| Glute Bridge | 3 | 10 | 5 | 30 |
+| Knee to Chest | 3 | 5 | 10 | 30 |
+| Side-lying Hip Abduction | 3 | 10 | 5 | 30 |
+| Pelvic Rotation | 2 | 10 | 0 | 30 |
+| Prone Hip Extension | 3 | 10 | 5 | 30 |
+
+Not set anywhere: which side (or both) for the one-leg exercises. The
+therapist says it in the Note field.
