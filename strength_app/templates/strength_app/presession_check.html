@@ -31,6 +31,26 @@
         <label class="block text-sm">Where the reading is from
           <input type="text" name="aqi_source" maxlength="60" value="{{ air.aqi_source }}" class="w-full border rounded px-2 py-1"></label>
       </fieldset>
+      {# Step 11 (E-E1, E-E4, E-E5; A s4_07 input). No temperature field. #}
+      <fieldset class="border border-outline-variant/40 rounded-lg p-3" data-heat>
+        <legend class="text-sm font-medium text-on-surface px-1">{{ heat_text.legend }}</legend>
+        {% if heat_error %}<p class="text-sm font-bold text-error mb-2" data-heat-error>{{ heat_error }}</p>{% endif %}
+        <label class="block text-sm mb-2">{{ heat_text.imd_label }}
+          <select name="heat_imd" class="w-full border rounded px-2 py-1">
+            <option value=""></option>
+            {% for v, l in imd_choices %}<option value="{{ v }}" {% if heat.heat_imd == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+          </select></label>
+        <div class="text-sm mb-2">{{ heat_text.new_label }}
+          <label class="ml-2"><input type="radio" name="heat_new" value="yes" {% if heat.heat_new == 'yes' %}checked{% endif %}> {{ heat_text.yes }}</label>
+          <label class="ml-2"><input type="radio" name="heat_new" value="no" {% if heat.heat_new == 'no' %}checked{% endif %}> {{ heat_text.no }}</label></div>
+        <label class="block text-sm mb-2">{{ heat_text.wbgt_label }}
+          <input type="text" inputmode="decimal" name="heat_wbgt" maxlength="5" value="{{ heat.heat_wbgt }}" class="w-full border rounded px-2 py-1"></label>
+        <label class="block text-sm">{{ heat_text.wbgt_source_label }}
+          <select name="heat_wbgt_source" class="w-full border rounded px-2 py-1">
+            <option value=""></option>
+            {% for v, l in wbgt_choices %}<option value="{{ v }}" {% if heat.heat_wbgt_source == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+          </select></label>
+      </fieldset>
       <button type="submit" class="w-full px-6 py-3 bg-gradient-to-r from-primary to-primary-container text-white font-bold rounded-xl">Continue</button>
     </form>
   </div>

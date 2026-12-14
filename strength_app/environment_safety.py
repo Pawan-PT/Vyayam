@@ -238,3 +238,177 @@ def stop_response(request, patient, pitch=False, as_json=False):
     return render(request, 'strength_app/v1_stopped.html', {
         'patient': patient, 'stop_reason': stop['text'], 'safety_lane': AIR_LANE,
     })
+
+
+# ============================================================================
+# Build step 11: heat (rules_E E-E1 to E-E8; rules_A s4_07).
+# ============================================================================
+# Derived by script (scratch_e\derive11.py) from rules_E.yaml and rules_A.yaml.
+HEAT_ENABLED_RULES = ('E-E1', 'E-E4', 'E-E5')
+HEAT_GATE_RULE = 's4_07'  # rules_A, tier 0 safety_data_gate, enabled, frozen
+HEAT_OFF_RULES = ('E-E3',)
+# Enabled in rules_E.yaml but never shown here, with the reason.
+HEAT_UNREACHABLE = {
+    'E-E2': 'acts only behind an approved A s4_07 club heat policy (E-C17); the policy is empty',
+    'E-E6': 'acts only behind an approved A s4_07 club heat policy (E-C17); the policy is empty',
+    'E-E7': 'under-18 only; under-18s cannot sign up (youth wall)',
+    'E-E8': 'no input; covered by A s4_05 / E14 when built',
+}
+
+# Clinician-approved club heat policy steps. None is approved, so it ships
+# empty: no level the athlete enters can match a step (A s4_07).
+CLUB_HEAT_POLICY = ()
+
+IMD_NONE, IMD_HEAT_WAVE, IMD_SEVERE = 'none', 'heat_wave', 'severe_heat_wave'
+IMD_ALERT_CHOICES = [
+    (IMD_NONE, 'No IMD heat alert'),
+    (IMD_HEAT_WAVE, 'Heat wave'),
+    (IMD_SEVERE, 'Severe heat wave'),
+]
+WBGT_MEASURED, WBGT_ESTIMATED = 'measured', 'estimated'
+WBGT_SOURCE_CHOICES = [
+    (WBGT_MEASURED, 'Measured with a WBGT device'),
+    (WBGT_ESTIMATED, 'Phone or app estimate'),
+]
+
+HEAT_TEXT = {
+    'legend': 'Heat today (optional)',
+    'imd_label': 'IMD heat alert for your district today',
+    'new_label': 'Are you new to training in hot weather?',
+    'yes': 'Yes',
+    'no': 'No',
+    'wbgt_label': 'Heat-stress level (WBGT), if you have one',
+    'wbgt_source_label': 'How was it found?',
+    'error': ('Heat: choose an IMD alert, and give the WBGT with how it was found, '
+              'or leave the WBGT empty.'),
+    # E-E1: the official alert only.
+    'E-E1': 'IMD heat alert you entered for today: {alert}.',
+    # E-E4: the athlete's own value, labelled.
+    'E-E4': 'Heat-stress level (WBGT) you entered: {value} ({label}).',
+    # E-E5: a notice; no load cut.
+    'E-E5': ('Heat adaptation: your body takes time to adapt to training in heat. '
+             'The app does not change your plan for this.'),
+}
+
+
+def _wbgt_value(text):
+    """The athlete's WBGT as entered: digits with at most one decimal place.
+    A format check only; the app sets no heat band or limit (E-E3 off)."""
+    import re
+    from decimal import Decimal
+    text = str(text or '').strip()
+    if not re.fullmatch(r'\d{1,3}(\.\d)?', text):
+        return None
+    return Decimal(text)
+
+
+def parse_heat_input(imd, new_to_heat, wbgt, wbgt_source):
+    """Pre-session heat input -> (entry dict or None, error text or '').
+    All empty (or 'no alert' and nothing else): no entry."""
+    imd = str(imd or '').strip()
+    new_to_heat = str(new_to_heat or '').strip()
+    wbgt = str(wbgt or '').strip()
+    wbgt_source = str(wbgt_source or '').strip()
+    if not any((imd, new_to_heat, wbgt, wbgt_source)):
+        return None, ''
+    if imd and imd not in dict(IMD_ALERT_CHOICES):
+        return None, HEAT_TEXT['error']
+    if new_to_heat not in ('', 'yes', 'no'):
+        return None, HEAT_TEXT['error']
+    value = None
+    if wbgt or wbgt_source:
+        value = _wbgt_value(wbgt)
+        if value is None or wbgt_source not in dict(WBGT_SOURCE_CHOICES):
+            return None, HEAT_TEXT['error']
+    return {'imd_alert': imd or IMD_NONE,
+            'new_to_heat': {'yes': True, 'no': False}.get(new_to_heat),
+            'wbgt': value,
+            'wbgt_measured': (wbgt_source == WBGT_MEASURED) if value is not None else None}, ''
+
+
+def save_heat_entry(patient, entry):
+    from .models import HeatEntry
+    return HeatEntry.objects.create(patient=patient, entry_date=timezone.localdate(), **entry)
+
+
+def current_heat_entry(patient):
+    """Today's heat entry, or None. The newest entry counts only when it was
+    entered today (timezone.localdate(), the date the AQI check uses)."""
+    from .models import HeatEntry
+    row = HeatEntry.objects.filter(patient=patient).order_by('-entered_at', '-pk').first()
+    today = timezone.localdate()
+    if row is None or row.entry_date != today or timezone.localdate(row.entered_at) != today:
+        return None
+    return row
+
+
+def wbgt_label(row):
+    """E-E4: 'measured' only for a value the athlete said was measured.
+    Anything else, a phone estimate or an unknown source, is 'estimated'."""
+    return 'measured' if row.wbgt_measured is True else 'estimated'
+
+
+def is_hot_day(row):
+    """E-E5 'hot day' (round6_review #9): an IMD alert the athlete entered, or
+    the athlete's own 'new to heat' answer. No temperature."""
+    return row is not None and (row.imd_alert != IMD_NONE or row.new_to_heat is True)
+
+
+GATE_TEXT = {
+    'missing': ('Heat check: no heat-stress level is entered for today. The app will not '
+                'make your training harder today. You can add it on the safety check.'),
+    'no_step': ('Heat check: there is no approved club heat policy step for the level you '
+                'entered. The app will not make your training harder today.'),
+}
+
+
+def heat_gate(patient):
+    """A s4_07 (tier 0 safety-data gate): None when it does not hold, else
+    'missing' (no heat-stress level entered today) or 'no_step' (the level
+    has no matching step in the clinician-approved club heat policy, which
+    ships empty). Scope: step 9 outdoor athletes. A red AQI day is the AQI
+    stop instead. While it holds, the plan engine makes no increase
+    (no load, volume or stage increase) and keeps every ease. It never
+    stops the session. A read error fails closed (the gate holds)."""
+    if not is_outdoor(patient):
+        return None
+    try:
+        if air_stop(patient):
+            return None
+        row = current_heat_entry(patient)
+    except Exception:
+        return 'missing'
+    if row is None or row.wbgt is None:
+        return 'missing'
+    if not any(step_matches(step, row) for step in CLUB_HEAT_POLICY):
+        return 'no_step'
+    return None
+
+
+def step_matches(step, row):
+    """A club heat policy step matches the entered level. No step exists, so
+    nothing can match; a signed policy defines this test."""
+    return False
+
+
+def gate_note(patient):
+    reason = heat_gate(patient)
+    return GATE_TEXT[reason] if reason else ''
+
+
+def heat_notes(patient):
+    """Heat notices for an outdoor athlete (step 9 scope), else []. A red AQI
+    day shows the AQI stop instead (callers check air_stop first)."""
+    if not is_outdoor(patient) or air_stop(patient):
+        return []
+    row = current_heat_entry(patient)
+    if row is None:
+        return []
+    notes = []
+    if row.imd_alert != IMD_NONE:
+        notes.append(('E-E1', HEAT_TEXT['E-E1'].format(alert=dict(IMD_ALERT_CHOICES)[row.imd_alert])))
+    if row.wbgt is not None:
+        notes.append(('E-E4', HEAT_TEXT['E-E4'].format(value=row.wbgt, label=wbgt_label(row))))
+    if is_hot_day(row):
+        notes.append(('E-E5', HEAT_TEXT['E-E5']))
+    return notes

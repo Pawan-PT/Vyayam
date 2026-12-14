@@ -162,16 +162,21 @@ def presession_check(request):
     air_error = ''
     answers = {}
     air = {'aqi': '', 'aqi_date': _today(), 'aqi_source': ''}
+    heat = {'heat_imd': '', 'heat_new': '', 'heat_wbgt': '', 'heat_wbgt_source': ''}  # step 11
+    heat_entry, heat_error = None, ''
     if request.method == 'POST':
         answers = {k: request.POST.get(k) for k in rt.question_keys()}
         air = {k: str(request.POST.get(k) or '')[:80] for k in air}
         reading, air_error = env.parse_input(air['aqi'], air['aqi_date'], air['aqi_source'])
         if not air['aqi'] and not air['aqi_source']:
             reading, air_error = None, ''  # step 9: the AQI is optional
+        heat = {k: str(request.POST.get(k) or '')[:20] for k in heat}
+        heat_entry, heat_error = env.parse_heat_input(
+            heat['heat_imd'], heat['heat_new'], heat['heat_wbgt'], heat['heat_wbgt_source'])
         if any(v not in ('yes', 'no') for v in answers.values()):
             errors = True
-        elif air_error:
-            pass  # step 9: a bad AQI entry is shown again; no pass yet
+        elif air_error or heat_error:
+            pass  # steps 9, 11: a bad entry is shown again; no pass yet
         else:
             yes = [k for k, v in answers.items() if v == 'yes']
             if yes:
@@ -185,12 +190,16 @@ def presession_check(request):
             audit.log('presession_check', 'allowed', role=av.SYSTEM, patient=patient)
             if reading:
                 env.save_reading(patient, reading)
+            if heat_entry:
+                env.save_heat_entry(patient, heat_entry)
             grant(request, patient)
             return redirect(nxt)
     return render(request, 'strength_app/presession_check.html', {
         'patient': patient, 'questions': [(k, q) for k, _, q, _ in rt.all_questions()],
         'answers': answers, 'errors': errors, 'next': nxt,
         'air': air, 'air_error': air_error,
+        'heat': heat, 'heat_error': heat_error, 'heat_text': env.HEAT_TEXT,
+        'imd_choices': env.IMD_ALERT_CHOICES, 'wbgt_choices': env.WBGT_SOURCE_CHOICES,
     })
 
 

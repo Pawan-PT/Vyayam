@@ -265,6 +265,23 @@ def _select_exercises_for_pattern(pattern, capability, patient, age_limits):
 # DOSAGE CALCULATION
 # ============================================================================
 
+# Step 11 (A s4_07): True while the heat gate holds for the athlete being
+# planned. Every increase below checks it; every ease ignores it.
+# generate_v1_session sets it on every call before any dosage is computed,
+# and only the engine reads it.
+import contextvars as _contextvars
+_HEAT_GATE = _contextvars.ContextVar('heat_gate', default=False)
+
+
+def _no_increase():
+    return _HEAT_GATE.get()
+
+
+def _cap_up(value):
+    """A multiplier, capped at no change while the heat gate holds."""
+    return min(value, 1.0) if _no_increase() else value
+
+
 def _calculate_dosage(exercise_id, capability, pattern, priority,
                       phase, goal_type, sex_adj, hormonal_mods,
                       recovery_vol_mod, age_limits, is_unilateral,
@@ -299,8 +316,11 @@ def _calculate_dosage(exercise_id, capability, pattern, priority,
     # 2. Phase modifier (sets / reps / tempo / rest)
     has_override = bool(phase_data.get('dosage_override'))
     if not has_override:
-        sets += phase_data.get('sets_modifier', 0)
-        reps += phase_data.get('reps_modifier', 0)
+        s_mod, r_mod = phase_data.get('sets_modifier', 0), phase_data.get('reps_modifier', 0)
+        if _no_increase():  # step 11: no added sets or reps
+            s_mod, r_mod = min(s_mod, 0), min(r_mod, 0)
+        sets += s_mod
+        reps += r_mod
         tempo = phase_data.get('tempo_override', tempo)
         rest += phase_data.get('rest_modifier', 0)
 
@@ -310,13 +330,13 @@ def _calculate_dosage(exercise_id, capability, pattern, priority,
     sex_weights = sex_adj.get('pattern_weights_override', {})
     if patient_sex == 'female' and pattern in sex_weights:
         goal_weight *= sex_weights[pattern]
-    if goal_weight >= 1.2:
+    if goal_weight >= 1.2 and not _no_increase():
         sets += 1
     elif goal_weight <= 0.7:
         sets -= 1
 
     # 4. Pattern priority modifier
-    if priority == 'high':
+    if priority == 'high' and not _no_increase():
         sets += 1
     elif priority == 'maintenance':
         sets = max(1, sets - 1)
@@ -324,14 +344,14 @@ def _calculate_dosage(exercise_id, capability, pattern, priority,
     # 5. Sex modifier — hinge:squat ratio
     if patient_sex == 'female' and pattern == 'hinge':
         hsr = sex_adj.get('hinge_squat_ratio', 1.0)
-        if hsr > 1.0:
+        if hsr > 1.0 and not _no_increase():
             sets = round(sets * min(hsr, 1.5))
 
     # 6. Recovery modifier (combined sleep × stress × traffic light)
-    sets = max(1, round(sets * recovery_vol_mod))
+    sets = max(1, round(sets * _cap_up(recovery_vol_mod)))
 
     # 7. Hormonal modifier
-    h_vol = hormonal_mods.get('volume_modifier', 1.0)
+    h_vol = _cap_up(hormonal_mods.get('volume_modifier', 1.0))
     sets = max(1, round(sets * h_vol))
     rest += hormonal_mods.get('rest_modifier', 0)
 
@@ -804,7 +824,7 @@ def _apply_football_principles(patient, working_sets, meta, modifier_notes, vol_
     current_ratio = posterior_count / total_count
     target_ratio = level_config.get('posterior_anterior_ratio', 0.55)
 
-    if current_ratio < target_ratio - 0.1:
+    if current_ratio < target_ratio - 0.1 and not _no_increase():  # step 11: no added exercise
         hsr_phase_key = fp.hsr_current_phase or level_config.get('hsr_phase', 'hsr_phase_1')
         hsr_config = HSR_PHASES.get(hsr_phase_key, HSR_PHASES['hsr_phase_1'])
         hsr_exercises = hsr_config.get('exercises', [])
@@ -853,7 +873,7 @@ def _apply_football_principles(patient, working_sets, meta, modifier_notes, vol_
                 ex['notes'] = (existing + ' | ' if existing else '') + 'INTENT: Move as fast as possible on every rep (P21 — compensatory acceleration)'
 
     # ── P21: Contrast Training Pairs (Level 3+) ──────────────────────────
-    if level_config.get('contrast_training', False):
+    if level_config.get('contrast_training', False) and not _no_increase():  # step 11
         for pair in CONTRAST_PAIRS:
             strength_id = pair.get('strength_exercise', '')
             explosive_id = pair.get('explosive_exercise', '')
@@ -917,8 +937,8 @@ def _apply_football_principles(patient, working_sets, meta, modifier_notes, vol_
         modifier_notes.append(f'P22: Plyometric volume cap: {plyo_contact_limit} contacts this session')
 
     # ── P26: F-V Tendency Weighting ──────────────────────────────────────
-    strength_weight = fv_weights.get('strength', 1.0)
-    speed_weight = fv_weights.get('speed', 1.0)
+    strength_weight = _cap_up(fv_weights.get('strength', 1.0))
+    speed_weight = _cap_up(fv_weights.get('speed', 1.0))
     if strength_weight != 1.0:
         for ex in working_sets:
             if ex.get('movement_pattern') in explosive_patterns:
@@ -929,7 +949,7 @@ def _apply_football_principles(patient, working_sets, meta, modifier_notes, vol_
                 ex['sets'] = max(2, round(ex['sets'] * speed_weight))
 
     # ── P23: Reactive Agility Flag (Level 4+) ────────────────────────────
-    if level_config.get('reactive_agility', False):
+    if level_config.get('reactive_agility', False) and not _no_increase():  # step 11: no unlock
         modifier_notes.append('P23: Reactive agility unlocked — add visual-cue response drills in warmup')
 
     meta['football_level'] = level
@@ -1144,6 +1164,8 @@ def generate_v1_session(patient):
     from .safety_arbiter import decide, stopped_session, STOP_LANES
     from . import environment_safety as _env
     _decision = decide(patient)
+    # Step 11 (A s4_07): the heat gate for this plan (outdoor athletes only).
+    _HEAT_GATE.set(bool(_decision['lane'] not in STOP_LANES and _env.heat_gate(patient)))
     # Step 9 (E-A3, E-A4): red AQI stops an outdoor athlete's session only.
     # Red, hold and back lanes above win; no referral, no hold.
     _air = _env.air_stop(patient) if _decision['lane'] not in STOP_LANES else None
@@ -1231,7 +1253,8 @@ def generate_v1_session(patient):
         * tl_vol_mod
         * gap_vol_mod
     )
-    int_modifier = sleep_mod.get('intensity_modifier', 1.0)
+    int_modifier = _cap_up(sleep_mod.get('intensity_modifier', 1.0))
+    vol_modifier = _cap_up(vol_modifier)  # step 11: an ease stays, no rise
 
     # Gap adjustment flags
     if gap_adj.get('no_new_exercises'):
@@ -1420,7 +1443,7 @@ def generate_v1_session(patient):
 
             # Apply asymmetry extra sets (Principle 8)
             asym_data = asym
-            extra = asym_data.get('extra_sets_weak', 0)
+            extra = 0 if _no_increase() else asym_data.get('extra_sets_weak', 0)  # step 11
             if extra > 0 and unilateral:
                 ex_dict['sets_weak_side'] = dosage['sets'] + extra
                 ex_dict['sets_strong_side'] = dosage['sets']
@@ -1455,7 +1478,7 @@ def generate_v1_session(patient):
                 fc = patient.family_capabilities.filter(
                     family_id__startswith=pattern
                 ).first()
-                if fc and check_progression_ready(fc):
+                if fc and check_progression_ready(fc) and not _no_increase():  # step 11: no level up
                     new_cap = min(capability + 1, age_max_cap)  # never exceed age cap
                     score_map[pattern] = new_cap
                     setattr(strength_profile, f'{pattern}_score', new_cap)
@@ -1470,6 +1493,8 @@ def generate_v1_session(patient):
     # ── 12. Limit new exercises — Principle 20 (repeated bout effect) ────
     # Gap adjustment can override to 0 (no new exercises for returning patients)
     max_new = _gap_max_new if _gap_max_new is not None else NEW_EXERCISE_RULES.get('max_new_per_session', 2)
+    if _no_increase():  # step 11: no new exercise added
+        max_new = 0
     working_sets = []
     new_count = 0
     for ex in raw_working_sets:
@@ -1590,7 +1615,7 @@ def generate_v1_session(patient):
         # Competition periodisation — adjust volume if competition date is set
         fb_phase_key, fb_phase_cfg = _get_football_periodisation_phase(patient)
         if fb_phase_key and fb_phase_cfg:
-            fb_vol_mod = fb_phase_cfg.get('volume_modifier', 1.0)
+            fb_vol_mod = _cap_up(fb_phase_cfg.get('volume_modifier', 1.0))
             for ex in working_sets:
                 ex['sets'] = max(1, round(ex['sets'] * fb_vol_mod))
             meta['football_periodisation_phase'] = fb_phase_key
@@ -1601,7 +1626,8 @@ def generate_v1_session(patient):
 
         # HSR phase advancement check
         try:
-            _advance_hsr_phase(patient, patient.football_profile)
+            if not _no_increase():  # step 11: no HSR phase advance
+                _advance_hsr_phase(patient, patient.football_profile)
         except Exception:
             # D4: a failed tendon-loading progression must leave a trace.
             logging.getLogger(__name__).warning(

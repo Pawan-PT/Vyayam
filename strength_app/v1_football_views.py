@@ -463,7 +463,10 @@ def football_reassessment_check(patient):
     return weeks_since >= 4
 
 
-def football_update_after_session(patient):
+PLYO_TIERS = ('none', 'low_load', 'moderate_load', 'high_load')
+
+
+def football_update_after_session(patient, no_increase=False):
     """
     Called after each workout session completes.
     Updates HSR weeks tracking, re-checks plyometric gate, and records
@@ -489,6 +492,7 @@ def football_update_after_session(patient):
         pass
 
     # Re-check plyometric gate
+    _before_tier = fp.plyometric_cleared or 'none'
     fp.check_plyometric_gate()
 
     # If no SLS (single-leg squat) capability, keep plyometrics locked
@@ -499,6 +503,11 @@ def football_update_after_session(patient):
     except Exception:
         pass
 
+    # Step 11 (A s4_07): while the heat gate holds, no plyometric unlock; a
+    # lower tier (an ease) still applies.
+    if no_increase and _before_tier in PLYO_TIERS and fp.plyometric_cleared in PLYO_TIERS \
+            and PLYO_TIERS.index(fp.plyometric_cleared) > PLYO_TIERS.index(_before_tier):
+        fp.plyometric_cleared = _before_tier
     fp.save(update_fields=['hsr_weeks_completed', 'hsr_phase_start_week', 'plyometric_cleared'])
 
 

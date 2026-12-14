@@ -764,7 +764,7 @@ _PHASE_ORDER = [
 ]
 
 
-def advance_periodisation(patient):
+def advance_periodisation(patient, no_increase=False):
     """
     Check if the current periodisation phase should advance based on weeks completed.
     If current_week has moved beyond the phase's week range, advance to the next phase.
@@ -792,6 +792,10 @@ def advance_periodisation(patient):
         current_idx = 0
 
     next_idx = current_idx + 1
+    # Step 11 (A s4_07): while the heat gate holds, only a move into deload
+    # (an ease) may happen; no other phase advance.
+    if no_increase and (next_idx >= len(_PHASE_ORDER) or _PHASE_ORDER[next_idx] != 'deload'):
+        return
     # If we just completed a deload phase, reset the deload counter
     if state.current_phase == 'deload':
         state.weeks_since_deload = 0

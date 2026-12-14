@@ -332,3 +332,18 @@ Sign-off: a sports dietitian and Pawan's physio mentor sign these words before m
 | Page and form labels | "Supplements", "Log a supplement", "What kind of product is it?", "Pre-workout", "Weight-loss", "Muscle-building", "Something else", "Log it", "Logged.", "See the banned list", "Ask about a dose", "Back to supplements"; nutrition page button "Supplements" | Input and navigation for E-S1, E-S2, E-S7, E-S8. |
 
 The rules' "amber ease load" label is not applied to training (E-C20 and E-GAP-19 say no load change and no stop). No test scheme, brand or product is named (E-S3; E-S4 is off). No dose, amount or unit appears anywhere.
+## Build step 11 - heat notices (E-E1, E-E4, E-E5) and the A s4_07 heat-policy gate
+
+Sign-off (signoff_pack.md): the named club sports physician and Pawan's physio mentor sign these words before merge (row 11, line 171; the mentor signs all heat wording, line 44). The sports physician also approves E-E1 to E-E8 (line 58) and owns the club heat policy (line 59). The policy ships empty, so A s4_07 holds for every outdoor athlete: the app makes no increase and keeps every ease; the session is never stopped. No number is set anywhere (no temperature, heat band, fluid volume, load cut or time limit). E-E2 and E-E6 (behind an approved s4_07 policy), E-E7 (under-18) and E-E8 (covered by A s4_05 / E14) are never shown; E-E3 is off.
+
+| Where | Words shown | Rule and its action text |
+|---|---|---|
+| Pre-session check, heat box | "Heat today (optional)", "IMD heat alert for your district today" ("No IMD heat alert", "Heat wave", "Severe heat wave"), "Are you new to training in hot weather?" ("Yes", "No"), "Heat-stress level (WBGT), if you have one", "How was it found?" ("Measured with a WBGT device", "Phone or app estimate") | Input for E-E1, E-E4, E-E5 and A s4_07 |
+| Pre-session check, bad heat entry | "Heat: choose an IMD alert, and give the WBGT with how it was found, or leave the WBGT empty." | Input check |
+| Session page, outdoor athlete, IMD alert entered | "IMD heat alert you entered for today: <Heat wave / Severe heat wave>." | E-E1: "green progress: show the official alert only; do not invent a training change" |
+| Session page, outdoor athlete, WBGT entered | "Heat-stress level (WBGT) you entered: <value> (estimated)." or "(measured)." only when the athlete chose "Measured with a WBGT device" | E-E4: "amber ease load: label it estimated and never treat it as measured" |
+| Session page, outdoor athlete, an IMD alert or "new to heat" = yes | "Heat adaptation: your body takes time to adapt to training in heat. The app does not change your plan for this." | E-E5: "amber ease load: show a heat-adaptation notice; set no automatic load cut" |
+| Session page, outdoor athlete, no heat-stress level today | "Heat check: no heat-stress level is entered for today. The app will not make your training harder today. You can add it on the safety check." | A s4_07: "ask for more data"; "A Tier 0 safety-data gate blocks modifiers and progression in its affected scope." |
+| Session page, outdoor athlete, a level with no club policy step | "Heat check: there is no approved club heat policy step for the level you entered. The app will not make your training harder today." | A s4_07 (same) |
+
+Indoor athletes see none of these. On a red-AQI day an outdoor athlete gets the step 9 AQI stop instead.
