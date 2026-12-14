@@ -215,6 +215,15 @@
   </div>
   {% endif %}
 
+  {% if exercise_description %}
+  <!-- 2026-12: the therapist catalog's how-to text (written from the filmed
+       demo). The guided page shows it; keep it when the exercise runs on
+       camera. HTML context only, auto-escaped. -->
+  <div style="background:rgba(255,255,255,.06);border-radius:10px;padding:9px 13px;margin-bottom:12px;font-size:.84rem;opacity:.9;">
+    <strong>How to do it:</strong> {{ exercise_description }}
+  </div>
+  {% endif %}
+
   <div class="main-layout">
     <!-- Camera -->
     <div class="video-section">
@@ -242,6 +251,14 @@
         <div id="tempoCountNum" style="font-size:1.9rem;font-weight:800;line-height:1.1;"></div>
       </div>
       <div class="cam-placeholder" id="camPlaceholder">
+        <!-- 2026-12: where to put the phone, shown BEFORE the camera starts.
+             Filled from the coach definition's cameraPosition (textContent
+             only); hidden when the coach has none. -->
+        <div id="camPositionCard" style="display:none;text-align:center;margin-bottom:10px;">
+          <div id="camPositionDiagram" aria-hidden="true"></div>
+          <div id="camPositionView" style="font-weight:800;font-size:.95rem;margin-top:4px;"></div>
+          <div id="camPositionText" style="font-size:.82rem;opacity:.8;max-width:320px;margin:4px auto 0;"></div>
+        </div>
         <i class="fas fa-camera fa-3x" style="opacity:.3;"></i>
         <p style="opacity:.5;font-size:.88rem;">Enable camera for form feedback</p>
         <button class="start-cam-btn" onclick="startCamera()">
@@ -339,7 +356,7 @@
 
       <!-- Set tracker -->
       <div class="info-card">
-        <div class="card-label">{{ exercise.sets }}×{% if exercise.hold_duration %}{{ exercise.hold_duration }}s hold{% else %}{{ exercise.reps }} reps{% endif %} · Rest {{ exercise.rest_seconds|default:75 }}s</div>
+        <div class="card-label">{{ exercise.sets }}×{% if exercise.hold_duration %}{{ exercise.hold_duration }}s hold{% else %}{{ exercise.reps }} reps{% endif %}{% if exercise.hold_seconds %} · hold {{ exercise.hold_seconds }}s each{% endif %} · Rest {{ exercise.rest_seconds|default:75 }}s</div>
         {% for i in exercise.sets|get_range %}
         <div class="set-row" id="setRow{{ forloop.counter }}">
           <span class="set-num">Set {{ forloop.counter }}</span>
@@ -507,6 +524,8 @@
   // `count === targetReps` set-completion speech never fired.
   const PRESCRIBED_SETS = parseInt("{{ exercise.sets|default:3 }}", 10) || 3;
   const PRESCRIBED_REPS = parseInt("{{ exercise.reps|default:10 }}", 10) || 10;
+  // 2026-12: therapist per-rep hold in seconds (0 = none). Ghost timing only.
+  const HOLD_SECONDS    = parseInt("{{ exercise.hold_seconds|default:0 }}", 10) || 0;
   const REST_SECS       = parseInt("{{ exercise.rest_seconds|default:75 }}", 10) || 75;
 
   // ── Assessment mode ──────────────────────────────────────────────────────
@@ -2294,6 +2313,36 @@ async function startCamera() {
   // overwrites an existing key, so the audited live templates always win.
   if (window.VyayamDark) { try { VyayamDark.install(EXERCISE_PHASES); } catch (e) {} }
 
+  // ── 2026-12: camera position card, shown before the camera starts ──
+  // The coach definition's cameraPosition says where the phone must stand
+  // so this coach can see the movement (the same sentence is spoken during
+  // "Show demo"). Static SVG + textContent only — no page data in markup.
+  function camPositionSvg(view, lying) {
+    var s = 'stroke="#fff" stroke-opacity=".75" fill="none" stroke-width="2"';
+    var person = lying
+      ? '<rect x="40" y="38" width="140" height="34" rx="8" fill="#fff" fill-opacity=".08" stroke="none"/>' +
+        '<circle cx="54" cy="55" r="7" ' + s + '/><line x1="62" y1="55" x2="172" y2="55" ' + s + '/>'
+      : '<circle cx="110" cy="55" r="11" ' + s + '/><circle cx="110" cy="64" r="2.5" fill="#fff"/>';
+    var spot = { side: lying ? [110, 98] : [36, 55], front: lying ? [110, 98] : [110, 100],
+                 feet: [204, 55] }[view] || [110, 98];
+    var phone = '<rect x="' + (spot[0] - 6) + '" y="' + (spot[1] - 9) + '" width="12" height="18" rx="2.5" fill="#38ef7d"/>';
+    var sight = '<line x1="' + spot[0] + '" y1="' + spot[1] + '" x2="' + (lying ? (view === 'feet' ? 172 : 110) : 110) +
+                '" y2="55" stroke="#38ef7d" stroke-width="1.5" stroke-dasharray="4 3"/>';
+    return '<svg width="220" height="112" viewBox="0 0 220 112" role="img">' + person + sight + phone + '</svg>';
+  }
+  document.addEventListener('DOMContentLoaded', function() {
+    if (CV_TRACKING !== 'camera') return;
+    var def = EXERCISE_PHASES[cvTypeName()];
+    var cp = def && def.cameraPosition;
+    if (!cp || !cp.instruction) return;
+    var lying = ['supine', 'prone', 'sidelying', 'sidelying_clamshell'].indexOf(def.bodyOrientation) !== -1;
+    var label = { side: 'Side view', front: 'Front view', feet: 'Camera at your feet' }[cp.view] || 'Camera position';
+    document.getElementById('camPositionView').textContent = '\uD83D\uDCF7 ' + label;
+    document.getElementById('camPositionText').textContent = cp.instruction;
+    document.getElementById('camPositionDiagram').innerHTML = camPositionSvg(cp.view, lying);
+    document.getElementById('camPositionCard').style.display = 'block';
+  });
+
   // ── Adjust target angles based on patient capability level ──
   (function() {
     // Squat depth: Level 1-2 = quarter squat (120°), Level 3 = parallel (105°), Level 4-5 = full (90°)
@@ -3696,6 +3745,23 @@ async function startCamera() {
       if (MIND_MUSCLE_CUE) extraCues.push(MIND_MUSCLE_CUE);
       clonedDef.setupCues = extraCues.concat(ghostState.exerciseDef.setupCues);
       ghostState.exerciseDef = clonedDef;
+    }
+
+    // 2026-12: the therapist's per-rep hold sets how long the ghost holds
+    // at the top ('hold'/'top' phase). Data only — the phase machine already
+    // times each ghost phase from phase.duration. Rep exercises only; a
+    // single-phase hold exercise keeps its own hold timer.
+    if (HOLD_SECONDS > 0 && ghostState.exerciseDef.phases.length > 1) {
+      var heldDef = {};
+      for (var _hk in ghostState.exerciseDef) { heldDef[_hk] = ghostState.exerciseDef[_hk]; }
+      heldDef.phases = ghostState.exerciseDef.phases.map(function(p) {
+        if (p.name !== 'hold' && p.name !== 'top') return p;
+        var q = {};
+        for (var _pk in p) { q[_pk] = p[_pk]; }
+        q.duration = Math.max(p.duration || 0, HOLD_SECONDS * 1000);
+        return q;
+      });
+      ghostState.exerciseDef = heldDef;
     }
 
     var repsEl = document.querySelector('.reps-input');
