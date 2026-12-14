@@ -41,6 +41,9 @@ from .exercises import SupineHipAbductionRxV2
 from .exercises import SidelyingHipAbductionRxV2
 from .exercises import DbShoulderPressRxV2
 from .exercises import BandRowRxV2
+# 2026-12 lower back protocol prescription-tier coaches
+from .exercises import ProneHipExtensionRxV2
+from .exercises import PelvicRotationRxV2
 from .exercises import PartialSquatsV2
 from .exercises import GluteBridgeV2
 from .exercises import StraightLegRaisesV2
@@ -3104,6 +3107,27 @@ EXERCISE_METADATA = {
         'unilateral': False,
         'movement_pattern': 'core',
         'rx_dark_2026_07': True,
+    },
+
+    # 2026-12 lower back protocol — therapist-catalog keys only, like the
+    # 2026-07 *_rx coaches (no progression chain references them).
+    'prone_hip_extension_rx': {
+        'class': ProneHipExtensionRxV2,
+        'category': 'strength',
+        'subcategory': 'foundation',
+        'level': 1,
+        'display_name': 'Prone Hip Extension',
+        'unilateral': True,
+        'movement_pattern': 'activation',
+    },
+    'pelvic_rotation_rx': {
+        'class': PelvicRotationRxV2,
+        'category': 'mobility',
+        'subcategory': 'rom',
+        'level': 1,
+        'display_name': 'Pelvic Rotation',
+        'unilateral': False,
+        'movement_pattern': 'mobility',
     },
 }
 

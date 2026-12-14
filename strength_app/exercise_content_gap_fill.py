@@ -4076,12 +4076,12 @@ EXERCISE_CONTENT_GAP_FILL = {
         'level': 'foundation',
         'target_muscles': ['Hip', 'Lower back'],
         'instructions': [
-            'Lie on your back with both legs relaxed.',
-            'Draw one knee up toward your chest and clasp behind the thigh.',
+            'Lie on your back with both legs straight.',
+            'Draw one knee up toward your chest and clasp your hands around it.',
             'Ease the knee in until you feel a comfortable stretch — never force it.',
-            'Hold about twenty seconds, breathing slowly, then lower.',
+            'Hold for the time your therapist set, breathing slowly, then lower.',
         ],
-        'form_cues': ['Draw the knee in gently', 'Other leg stays relaxed on the floor', 'Slow breaths through the hold'],
+        'form_cues': ['Draw the knee in gently', 'Other leg stays straight and relaxed on the floor', 'Slow breaths through the hold'],
         'mind_muscle_cue': {'during': 'Let the hip soften a little more with each breath out.'},
     },
 
@@ -4106,8 +4106,8 @@ EXERCISE_CONTENT_GAP_FILL = {
         'level': 'foundation',
         'target_muscles': ['Glute medius', 'Outer hip'],
         'instructions': [
-            'Lie on your back with both legs straight, toes pointing up.',
-            'Keeping the knee straight, slide the working leg out to the side.',
+            'Lie on your back, hands on your chest, the other knee bent with the foot flat.',
+            'Keeping the working knee straight, slide that leg out to the side.',
             'Go as far as comfortable, then slide slowly back to the middle.',
             'The pelvis stays still — the movement is only the leg.',
         ],
@@ -4158,6 +4158,38 @@ EXERCISE_CONTENT_GAP_FILL = {
         ],
         'form_cues': ['Sit tall — no leaning back', 'Elbows brush your sides', 'Squeeze the shoulder blades'],
         'mind_muscle_cue': {'during': 'Start each pull by drawing the shoulder blades together.'},
+    },
+
+    # ── 2026-12 lower back protocol (written from Pawan's filmed demos;
+    #    in MENTOR_REVIEW_QUEUE — unsigned) ──
+    'prone_hip_extension_rx': {
+        'display_name': 'Prone Hip Extension',
+        'movement_pattern': 'activation',
+        'level': 'foundation',
+        'target_muscles': ['Glute max', 'Hamstrings'],
+        'instructions': [
+            'Lie face down, legs straight, head resting on your folded arms.',
+            'Tighten your buttock on the working side.',
+            'Lift the straight leg a few inches off the floor and hold.',
+            'Lower slowly. Your hips stay flat — no twisting, no arching.',
+        ],
+        'form_cues': ['Knee stays straight', 'Hips flat on the floor', 'Small lift, slow lower'],
+        'mind_muscle_cue': {'during': 'Lift from the buttock, not the lower back.'},
+    },
+
+    'pelvic_rotation_rx': {
+        'display_name': 'Pelvic Rotation',
+        'movement_pattern': 'mobility',
+        'level': 'foundation',
+        'target_muscles': ['Lower back', 'Obliques'],
+        'instructions': [
+            'Lie on your back, knees bent and together, feet flat, hands behind your head.',
+            'Keeping both shoulders on the floor, slowly lower both knees to one side.',
+            'Bring them back to the middle, then lower them to the other side.',
+            'Move slowly and stay in a pain-free range. Each side is one rep.',
+        ],
+        'form_cues': ['Knees stay together', 'Both shoulders stay down', 'Slow and pain-free'],
+        'mind_muscle_cue': {'during': 'Let the lower back turn gently — no forcing.'},
     },
 
 }

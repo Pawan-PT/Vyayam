@@ -278,12 +278,13 @@ test('SLR_RX: rest/raise phases score in sequence; bent-knee lift faults', () =>
             `raise scored ${scorePhase(def, 'raise', raised)}`);
   assert.ok(scorePhase(def, 'rest', raised) < 70, 'raised must not pass rest');
 
-  // Raised but knee bent: ankle hangs straight down from the knee.
+  // Raised but knee bent: thigh up 45°, shank bent 50° down, foot still
+  // off the floor.
   const bent = frame();
   bent[L.leftShoulder] = P(0.25, 0.70); bent[L.rightShoulder] = P(0.25, 0.71);
   bent[L.leftHip] = P(0.45, 0.70);      bent[L.rightHip] = P(0.45, 0.71);
   bent[L.leftKnee] = P(0.56, 0.59);     bent[L.rightKnee] = P(0.60, 0.71);
-  bent[L.leftAnkle] = P(0.56, 0.70);    bent[L.rightAnkle] = P(0.72, 0.71);
+  bent[L.leftAnkle] = P(0.67, 0.60);    bent[L.rightAnkle] = P(0.72, 0.71);
 
   const gs = { mode: 'USER_FOLLOWS', isHoldExercise: false, repCount: 0 };
   const obs = dark.FAULTS.SLR_RX;
@@ -295,6 +296,99 @@ test('SLR_RX: rest/raise phases score in sequence; bent-knee lift faults', () =>
   obs.resetSet(); obs._lastAt = {};
   assert.deepEqual(runFaults(obs, [raised, raised, raised, raised], gs), []);
   assert.deepEqual(runFaults(obs, [flat, flat, flat, flat], gs), []);
+});
+
+test('SLR_RX 2026-12: the bent support leg is never the working leg', () => {
+  // The standard start (Pawan's demo): other knee bent, foot flat on the
+  // floor. Its hip angle (~125°) is smaller than the flat working leg's,
+  // which made the old pick choose it: rest never scored, no rep counted.
+  const def = dark.PHASES.SLR_RX;
+  const hook = (workAnkle, workKnee) => {
+    const lm = frame();
+    lm[L.leftShoulder] = P(0.25, 0.70); lm[L.rightShoulder] = P(0.25, 0.71);
+    lm[L.leftHip] = P(0.45, 0.70);      lm[L.rightHip] = P(0.45, 0.71);
+    lm[L.leftKnee] = P(0.55, 0.58);     lm[L.leftAnkle] = P(0.62, 0.71);   // support: knee up, foot down
+    lm[L.rightKnee] = workKnee;         lm[L.rightAnkle] = workAnkle;
+    return lm;
+  };
+  const rest = hook(P(0.72, 0.71), P(0.60, 0.71));
+  assert.ok(scorePhase(def, 'rest', rest) >= 70, `rest scored ${scorePhase(def, 'rest', rest)}`);
+  const up = hook(P(0.64, 0.52), P(0.56, 0.60));
+  assert.ok(scorePhase(def, 'raise', up) >= 70, `raise scored ${scorePhase(def, 'raise', up)}`);
+  assert.ok(scorePhase(def, 'rest', up) < 70);
+  // The support leg's bent knee must never trigger the knee-straight cue.
+  const obs = dark.FAULTS.SLR_RX;
+  obs.resetSet(); obs._lastAt = {};
+  const gs = { mode: 'USER_FOLLOWS', isHoldExercise: false, repCount: 0 };
+  assert.deepEqual(runFaults(obs, [rest, rest, up, up, up, up], gs), []);
+});
+
+test('2026-12: every dark def names a camera view the position card knows', () => {
+  for (const [key, def] of Object.entries(dark.PHASES)) {
+    assert.ok(['side', 'front', 'feet'].includes(def.cameraPosition.view), `${key}: ${def.cameraPosition.view}`);
+  }
+});
+
+test('PRONE_HIP_EXT_RX: flat/lifted phases score apart; bent-knee lift faults', () => {
+  const def = dark.PHASES.PRONE_HIP_EXT_RX;
+  assert.equal(def.phases.length, 4);
+  // Prone side view, legs flat (Pawan's demo: 1-3° elevation).
+  const flat = frame();
+  flat[L.leftShoulder] = P(0.25, 0.70); flat[L.rightShoulder] = P(0.25, 0.71);
+  flat[L.leftHip] = P(0.45, 0.70);      flat[L.rightHip] = P(0.45, 0.71);
+  flat[L.leftKnee] = P(0.60, 0.70);     flat[L.rightKnee] = P(0.60, 0.71);
+  flat[L.leftAnkle] = P(0.75, 0.70);    flat[L.rightAnkle] = P(0.75, 0.71);
+  assert.ok(scorePhase(def, 'rest', flat) >= 70);
+  assert.ok(scorePhase(def, 'lift', flat) < 70);
+  // Left leg lifted straight ~14° (hip→knee→ankle collinear).
+  const lifted = frame();
+  lifted[L.leftShoulder] = P(0.25, 0.70); lifted[L.rightShoulder] = P(0.25, 0.71);
+  lifted[L.leftHip] = P(0.45, 0.70);      lifted[L.rightHip] = P(0.45, 0.71);
+  lifted[L.leftKnee] = P(0.595, 0.664);   lifted[L.rightKnee] = P(0.60, 0.71);
+  lifted[L.leftAnkle] = P(0.74, 0.628);   lifted[L.rightAnkle] = P(0.75, 0.71);
+  assert.ok(scorePhase(def, 'lift', lifted) >= 70, `lift scored ${scorePhase(def, 'lift', lifted)}`);
+  assert.ok(scorePhase(def, 'rest', lifted) < 70);
+  // A 5° wobble stays in "flat" — no rep from noise.
+  const wobble = frame();
+  wobble[L.leftShoulder] = P(0.25, 0.70); wobble[L.rightShoulder] = P(0.25, 0.71);
+  wobble[L.leftHip] = P(0.45, 0.70);      wobble[L.rightHip] = P(0.45, 0.71);
+  wobble[L.leftKnee] = P(0.60, 0.687);    wobble[L.rightKnee] = P(0.60, 0.71);
+  wobble[L.leftAnkle] = P(0.75, 0.674);   wobble[L.rightAnkle] = P(0.75, 0.71);
+  assert.ok(scorePhase(def, 'lift', wobble) < 70, `wobble scored ${scorePhase(def, 'lift', wobble)} on lift`);
+  // Lifted with the knee bent ~45°: knee-straight cue.
+  const bent = frame();
+  bent[L.leftShoulder] = P(0.25, 0.70); bent[L.rightShoulder] = P(0.25, 0.71);
+  bent[L.leftHip] = P(0.45, 0.70);      bent[L.rightHip] = P(0.45, 0.71);
+  bent[L.leftKnee] = P(0.595, 0.664);   bent[L.rightKnee] = P(0.60, 0.71);
+  bent[L.leftAnkle] = P(0.66, 0.53);    bent[L.rightAnkle] = P(0.75, 0.71);
+  const gs = { mode: 'USER_FOLLOWS', isHoldExercise: false, repCount: 0 };
+  const obs = dark.FAULTS.PRONE_HIP_EXT_RX;
+  obs.resetSet(); obs._lastAt = {};
+  assert.deepEqual(runFaults(obs, [bent, bent, bent, bent], gs), ['slr_knee_straight']);
+  obs.resetSet(); obs._lastAt = {};
+  assert.deepEqual(runFaults(obs, [lifted, lifted, lifted, flat, flat], gs), []);
+});
+
+test('PELVIC_ROT_RX: knees up vs knees lowered to either side', () => {
+  const def = dark.PHASES.PELVIC_ROT_RX;
+  assert.equal(def.phases.length, 4);
+  // Supine side view, knees bent and up (Pawan: ~0.45 body lengths high).
+  const pose = (kneeY) => {
+    const lm = frame();
+    lm[L.leftShoulder] = P(0.20, 0.70); lm[L.rightShoulder] = P(0.20, 0.71);
+    lm[L.leftHip] = P(0.45, 0.70);      lm[L.rightHip] = P(0.45, 0.71);
+    lm[L.leftKnee] = P(0.58, kneeY);    lm[L.rightKnee] = P(0.58, kneeY + 0.01);
+    lm[L.leftAnkle] = P(0.68, 0.71);    lm[L.rightAnkle] = P(0.68, 0.72);
+    return lm;
+  };
+  const up = pose(0.48);       // ~0.46 body lengths
+  const side = pose(0.62);     // knees dropped: ~0.17
+  assert.ok(scorePhase(def, 'center', up) >= 70, `center scored ${scorePhase(def, 'center', up)}`);
+  assert.ok(scorePhase(def, 'lower', up) < 70);
+  assert.ok(scorePhase(def, 'lower', side) >= 70, `lower scored ${scorePhase(def, 'lower', side)}`);
+  assert.ok(scorePhase(def, 'center', side) < 70);
+  assert.deepEqual(runFaults(dark.FAULTS.PELVIC_ROT_RX, [up, side, up],
+                             { mode: 'USER_FOLLOWS', isHoldExercise: false, repCount: 0 }), []);
 });
 
 test('KNEE_TO_CHEST_RX: drawn-in knee scores the hold; flat legs do not', () => {

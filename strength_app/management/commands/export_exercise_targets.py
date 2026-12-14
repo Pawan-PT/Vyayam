@@ -150,6 +150,10 @@ CAMERA = {
     'sidelying_hip_abduction_rx': 'SIDELYING_ABD_RX',
     'db_shoulder_press_rx': 'PRESS_DB_RX',
     'band_row_rx': 'ROW_BAND_RX',
+    # ── 2026-12 lower back protocol coaches (coach_dark.js; targets
+    #    measured on Pawan's filmed demos through the real camera page) ──
+    'prone_hip_extension_rx': 'PRONE_HIP_EXT_RX',
+    'pelvic_rotation_rx': 'PELVIC_ROT_RX',
 }
 
 # Manual — no JS template matches the real movement, the movement travels

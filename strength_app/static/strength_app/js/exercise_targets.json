@@ -3949,6 +3949,32 @@
   "tracking": "camera",
   "unilateral": false
  },
+ "pelvic_rotation_rx": {
+  "display_name": "Pelvic Rotation",
+  "is_hold": false,
+  "js_type": "PELVIC_ROT_RX",
+  "movement_pattern": "mobility",
+  "phases": {
+   "center": {
+    "knee_height": 80,
+    "tolerance": 15
+   },
+   "lowering": {
+    "knee_height": 50,
+    "tolerance": 15
+   },
+   "returning": {
+    "knee_height": 60,
+    "tolerance": 15
+   },
+   "side": {
+    "knee_height": 30,
+    "tolerance": 15
+   }
+  },
+  "tracking": "camera",
+  "unilateral": false
+ },
  "pendulum_exercise": {
   "display_name": "Pendulum Exercise",
   "is_hold": true,
@@ -4301,6 +4327,32 @@
    }
   },
   "tracking": "manual",
+  "unilateral": true
+ },
+ "prone_hip_extension_rx": {
+  "display_name": "Prone Hip Extension",
+  "is_hold": false,
+  "js_type": "PRONE_HIP_EXT_RX",
+  "movement_pattern": "activation",
+  "phases": {
+   "lifting": {
+    "active_hip_ext": 160,
+    "tolerance": 15
+   },
+   "lowering": {
+    "active_hip_ext": 165,
+    "tolerance": 15
+   },
+   "peak": {
+    "active_hip_ext": 155,
+    "tolerance": 12
+   },
+   "resting": {
+    "active_hip_ext": 180,
+    "tolerance": 10
+   }
+  },
+  "tracking": "camera",
   "unilateral": true
  },
  "prone_knee_bend_rx": {

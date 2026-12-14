@@ -346,19 +346,30 @@
   CUE_IDS.push('balance_foot_down');
 
   // ── straight_leg_raise_rx — supine hip-flexion reps, side view ──────────
-  // Primary: working hip angle (shoulder-hip-knee) cycling 172° → 135°.
+  // Primary: working hip angle (shoulder-hip-knee) cycling 172° → 128°.
   // Fault: the raised leg\'s knee bending during the lift (the movement\'s
   // defining error — the lift must come from the hip).
+  // 2026-12 (Pawan's filmed SLR, real camera page): the old pick (smaller
+  // hip angle) chose the BENT support leg — knee up, foot flat, hip ~125°
+  // all the time — so no rep could ever count, and the knee-bend fault
+  // would have fired on that support leg. Now: a foot clearly off the floor
+  // marks the working leg; with both feet down it is the straighter leg.
+  // Raised straight leg read 124-127°, flat 172-179° (4:3 frame).
   function _slrWorking(lm) {
-    var lHip = calcAngle(lm[LM.leftShoulder], lm[LM.leftHip], lm[LM.leftKnee]);
-    var rHip = calcAngle(lm[LM.rightShoulder], lm[LM.rightHip], lm[LM.rightKnee]);
-    var left = lHip <= rHip;
-    return {
-      left: left,
-      hip: left ? lHip : rHip,
-      knee: left ? calcAngle(lm[LM.leftHip], lm[LM.leftKnee], lm[LM.leftAnkle])
-                 : calcAngle(lm[LM.rightHip], lm[LM.rightKnee], lm[LM.rightAnkle]),
-    };
+    var bl = _bodyLen(lm);
+    var legs = [true, false].map(function (left) {
+      var sh = lm[left ? LM.leftShoulder : LM.rightShoulder];
+      var hp = lm[left ? LM.leftHip : LM.rightHip];
+      var kn = lm[left ? LM.leftKnee : LM.rightKnee];
+      var ak = lm[left ? LM.leftAnkle : LM.rightAnkle];
+      return { left: left, hip: calcAngle(sh, hp, kn), knee: calcAngle(hp, kn, ak),
+               lift: (hp.y - ak.y) / bl };
+    });
+    var a = legs[0], b = legs[1];
+    var aUp = a.lift > 0.08, bUp = b.lift > 0.08;
+    if (aUp !== bUp) return aUp ? a : b;
+    if (aUp && bUp) return a.lift >= b.lift ? a : b;
+    return a.knee >= b.knee ? a : b;
   }
 
   PHASES.SLR_RX = {
@@ -374,8 +385,8 @@
     stanceCheck: null,
     phases: [
       { name: 'rest',  duration: 0,    joints: { workingHip: 172 }, voice: 'Leg flat, knee locked' },
-      { name: 'raise', duration: 2000, joints: { workingHip: 135 }, voice: 'Lift the leg — knee straight' },
-      { name: 'hold',  duration: 800,  joints: { workingHip: 135 }, voice: 'Hold' },
+      { name: 'raise', duration: 2000, joints: { workingHip: 128 }, voice: 'Lift the leg — knee straight' },
+      { name: 'hold',  duration: 800,  joints: { workingHip: 128 }, voice: 'Hold' },
       { name: 'lower', duration: 2000, joints: { workingHip: 172 }, voice: 'Lower slowly' },
     ],
     checkAngles: function (lm) {
@@ -402,23 +413,25 @@
   CUE_IDS.push('slr_knee_straight');
 
   // ── knee_to_chest_rx — supine hip-flexion hold, side view ───────────────
-  // Primary: working hip angle drawn to ~55°. Position loss simply pauses
+  // Primary: working hip angle drawn to ~62°. Position loss simply pauses
   // the hold clock (score falls under the 40-point hold gate); no separate
   // fault channel — the movement has no reliable camera-visible error
   // beyond losing the position (fewer honest checks over noisy ones).
+  // 2026-12: target 55° → 62°. Pawan's filmed holds read 65-80° (4:3
+  // frame), so 55° only settled on his deepest hold.
   PHASES.KNEE_TO_CHEST_RX = {
     name: 'Knee to Chest',
     bodyOrientation: 'supine',
     cameraPosition: { view: 'side', instruction: 'Place camera to your side at floor level while you lie on your back. Full body visible.' },
     setupCues: [
-      'Lie on your back, both legs relaxed.',
+      'Lie on your back, both legs straight.',
       'Draw one knee up toward your chest.',
-      'Clasp behind the thigh and ease it in gently.',
+      'Clasp your hands around the knee and ease it in gently.',
       'Breathe slowly and hold the stretch.',
     ],
     stanceCheck: null,
     phases: [
-      { name: 'hold', duration: 0, joints: { workingHip: 55 }, voice: 'Draw the knee in and hold' },
+      { name: 'hold', duration: 0, joints: { workingHip: 62 }, voice: 'Draw the knee in and hold' },
     ],
     checkAngles: function (lm) {
       var lHip = calcAngle(lm[LM.leftShoulder], lm[LM.leftHip], lm[LM.leftKnee]);
@@ -499,13 +512,17 @@
     };
   }
 
+  // 2026-12: start position follows Pawan's filmed demo (other knee bent,
+  // hands on chest). His clip is filmed from the side, where the slide is
+  // invisible, so this coach is NOT yet checked on film — it needs a clip
+  // taken from the feet.
   PHASES.SUPINE_ABD_RX = {
     name: 'Supine Hip Abduction',
     bodyOrientation: 'supine',
-    cameraPosition: { view: 'front', instruction: 'Place camera beyond your feet at floor level, looking up your body. Both legs and hips visible.' },
+    cameraPosition: { view: 'feet', instruction: 'Place camera on the floor beyond your feet, looking up your body. Both legs and hips visible.' },
     setupCues: [
-      'Lie on your back, legs straight, toes pointing up.',
-      'Keep the knee straight the whole time.',
+      'Lie on your back, hands on your chest.',
+      'Bend the other knee, foot flat. Working leg straight, toes up.',
       'Slide the working leg out along the floor.',
       'Slide slowly back to the middle. Pelvis stays still.',
     ],
@@ -545,13 +562,27 @@
   CUE_IDS.push('pelvis_still');
 
   // ── sidelying_hip_abduction_rx — top-leg raise, front view ──────────────
-  // Primary: ankle vertical separation x100 (sidelying body is horizontal
-  // in frame, the top leg rises — CLAMSHELL\'s unit convention). Fault:
-  // torso rolling back (shoulders un-stacking → x-spread jumps). Reuses the
-  // existing hips_stacked cue id.
+  // Primary: ankle vertical separation as a % of body length (shoulder mid
+  // to ankle mid), so the reading does not change with camera distance.
+  // Fault: torso rolling back (shoulders un-stacking → x-spread jumps).
+  // Reuses the existing hips_stacked cue id.
+  // 2026-12 (Pawan's filmed demo, real camera page): legs stacked read
+  // 1-5, top leg up 45-54. The old raw x100 unit put "down" and "up"
+  // inside one 20-point match band (fake reps possible), and the template's
+  // 'sidelying' orientation gate (fixed 0.15 shoulder spread) read him as
+  // prone/supine on every frame, so it blocked every rep. Same pose family
+  // as the clamshell, which opts out of that gate the same way.
+  function _bodyLen(lm) {
+    var sx = (lm[LM.leftShoulder].x + lm[LM.rightShoulder].x) / 2;
+    var sy = (lm[LM.leftShoulder].y + lm[LM.rightShoulder].y) / 2;
+    var ax = (lm[LM.leftAnkle].x + lm[LM.rightAnkle].x) / 2;
+    var ay = (lm[LM.leftAnkle].y + lm[LM.rightAnkle].y) / 2;
+    return Math.max(0.05, Math.sqrt((sx - ax) * (sx - ax) + (sy - ay) * (sy - ay)));
+  }
+
   PHASES.SIDELYING_ABD_RX = {
     name: 'Side-lying Hip Abduction',
-    bodyOrientation: 'sidelying',
+    bodyOrientation: 'sidelying_clamshell',
     cameraPosition: { view: 'front', instruction: 'Lie on your side facing the camera. Your full body from head to feet must be visible.' },
     setupCues: [
       'Lie on your side. Bottom knee bent for support.',
@@ -561,14 +592,14 @@
     ],
     stanceCheck: null,
     phases: [
-      { name: 'down',  duration: 0,    joints: { legLiftPct: 6 },  voice: 'Legs stacked' },
-      { name: 'lift',  duration: 2000, joints: { legLiftPct: 32 }, voice: 'Lift the top leg' },
-      { name: 'hold',  duration: 800,  joints: { legLiftPct: 32 }, voice: 'Hold' },
-      { name: 'lower', duration: 2000, joints: { legLiftPct: 6 },  voice: 'Lower slowly' },
+      { name: 'down',  duration: 0,    joints: { legLiftPct: 4 },  voice: 'Legs stacked' },
+      { name: 'lift',  duration: 2000, joints: { legLiftPct: 42 }, voice: 'Lift the top leg' },
+      { name: 'hold',  duration: 800,  joints: { legLiftPct: 42 }, voice: 'Hold' },
+      { name: 'lower', duration: 2000, joints: { legLiftPct: 4 },  voice: 'Lower slowly' },
     ],
     checkAngles: function (lm) {
       return {
-        legLiftPct: Math.min(80, Math.abs(lm[LM.leftAnkle].y - lm[LM.rightAnkle].y) * 100),
+        legLiftPct: Math.min(60, Math.abs(lm[LM.leftAnkle].y - lm[LM.rightAnkle].y) / _bodyLen(lm) * 100),
       };
     },
     cues: { legLiftPct: 'Lift the leg a little higher' },
@@ -690,6 +721,104 @@
   var _rowReset = FAULTS.ROW_BAND_RX.resetSet.bind(FAULTS.ROW_BAND_RX);
   FAULTS.ROW_BAND_RX.resetSet = function () { _rowBase.v = null; _rowReset(); };
   CUE_IDS.push('row_sit_tall');
+
+  // ══ 2026-12 lower back protocol coaches — targets measured on Pawan's
+  //    filmed demos run through the real camera page (4:3 frame). ════════
+
+  // ── prone_hip_extension_rx — prone straight-leg lift, side view ─────────
+  // Primary: the lifted leg's elevation above the floor line (hip→ankle),
+  // in degrees x3.5, capped at 18°. The lift is small (Pawan: flat 1-3°,
+  // lifted 12-20°), so the x3.5 spreads "flat" and "lifted" apart enough
+  // that the 20-point match band of one never covers the other (flat
+  // matches up to ~7°, lifted from ~8.6°). Fault: the lifted knee bending.
+  function _pheWorking(lm) {
+    var legs = [true, false].map(function (left) {
+      var hp = lm[left ? LM.leftHip : LM.rightHip];
+      var kn = lm[left ? LM.leftKnee : LM.rightKnee];
+      var ak = lm[left ? LM.leftAnkle : LM.rightAnkle];
+      return {
+        left: left,
+        elev: Math.atan2(hp.y - ak.y, Math.abs(ak.x - hp.x) + 1e-6) * 180 / Math.PI,
+        knee: calcAngle(hp, kn, ak),
+      };
+    });
+    return legs[0].elev >= legs[1].elev ? legs[0] : legs[1];
+  }
+
+  PHASES.PRONE_HIP_EXT_RX = {
+    name: 'Prone Hip Extension',
+    bodyOrientation: 'prone',
+    cameraPosition: { view: 'side', instruction: 'Place camera to your side at floor level while you lie face down. Full body visible, head to feet.' },
+    setupCues: [
+      'Lie face down, legs straight, head resting on your folded arms.',
+      'Tighten your buttock on the working side.',
+      'Lift the straight leg a few inches off the floor, then hold.',
+      'Lower slowly. Hips stay flat on the floor.',
+    ],
+    stanceCheck: null,
+    phases: [
+      { name: 'rest',  duration: 0,    joints: { legLift: 5 },  voice: 'Legs flat' },
+      { name: 'lift',  duration: 2000, joints: { legLift: 50 }, voice: 'Lift the leg — knee straight' },
+      { name: 'hold',  duration: 800,  joints: { legLift: 50 }, voice: 'Hold' },
+      { name: 'lower', duration: 2000, joints: { legLift: 5 },  voice: 'Lower slowly' },
+    ],
+    checkAngles: function (lm) {
+      return { legLift: Math.min(18, Math.max(0, _pheWorking(lm).elev)) * 3.5 };
+    },
+    cues: { legLift: 'Lift the straight leg a few inches' },
+    forceArrows: [],
+  };
+
+  FAULTS.PRONE_HIP_EXT_RX = makeFaults([
+    {
+      // Knee bend while the leg is clearly lifted (the lift must come from
+      // the hip with a straight leg). Reuses the SLR knee cue id.
+      cue: 'slr_knee_straight', modes: ['USER_FOLLOWS', 'GHOST_LEADS'], minMs: 400,
+      test: function (lm) {
+        if (!allVisible(lm, [LM.leftHip, LM.leftKnee, LM.leftAnkle,
+                             LM.rightHip, LM.rightKnee, LM.rightAnkle])) return null;
+        var w = _pheWorking(lm);
+        if (w.elev < 8) return null;         // leg not lifted — nothing to judge
+        if (w.knee >= 145) return null;      // straight enough
+        return kneeShinSegs(w.left);
+      },
+    },
+  ]);
+
+  // ── pelvic_rotation_rx — supine knee rolls, side view ───────────────────
+  // Primary: height of the higher knee above the hip line, as a share of
+  // body length (shoulder mid to ankle mid) x180. Knees up read 74-88 on
+  // Pawan's demo, knees lowered to either side 20-47. From the side the
+  // camera cannot tell left from right, so each side counts as one rep
+  // (as the catalog text says). No fault channel: "shoulders down" and
+  // "knees together" are not reliably visible from the side.
+  PHASES.PELVIC_ROT_RX = {
+    name: 'Pelvic Rotation',
+    bodyOrientation: 'supine',
+    cameraPosition: { view: 'side', instruction: 'Place camera to your side at floor level while you lie on your back with knees bent. Full body visible.' },
+    setupCues: [
+      'Lie on your back, knees bent, feet flat, hands behind your head.',
+      'Keep your knees together and both shoulders on the floor.',
+      'Slowly lower both knees to one side.',
+      'Bring them back to the middle, then go to the other side.',
+    ],
+    stanceCheck: null,
+    phases: [
+      { name: 'center', duration: 0,    joints: { kneeHeight: 80 }, voice: 'Knees up, together' },
+      { name: 'lower',  duration: 2500, joints: { kneeHeight: 30 }, voice: 'Lower both knees to one side' },
+      { name: 'hold',   duration: 800,  joints: { kneeHeight: 30 }, voice: 'Hold' },
+      { name: 'return', duration: 2500, joints: { kneeHeight: 80 }, voice: 'Back to the middle' },
+    ],
+    checkAngles: function (lm) {
+      var hipY = (lm[LM.leftHip].y + lm[LM.rightHip].y) / 2;
+      var kneeY = Math.min(lm[LM.leftKnee].y, lm[LM.rightKnee].y);
+      return { kneeHeight: Math.max(0, Math.min(100, (hipY - kneeY) / _bodyLen(lm) * 180)) };
+    },
+    cues: { kneeHeight: 'Move both knees together, slowly' },
+    forceArrows: [],
+  };
+
+  FAULTS.PELVIC_ROT_RX = makeFaults([]);   // see note above: no honest fault channel
 
   // [VYAYAM-DARK-DEFS-END]
 
