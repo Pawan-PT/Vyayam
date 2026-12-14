@@ -141,10 +141,12 @@
 | bicep_curls | ok | 96.3 | 60.8 | 5 |
 | prone_hip_extension | ok | 96.2 | 83.1 | 3 |
 | copenhagen_with_movement | ok | 96.2 | 85.0 | 0 |
+| prone_hip_extension_rx | ok | 96.2 | 83.1 | 3 |
 | doorframe_row | ok | 96.1 | 75.0 | 5 |
 | towel_row | ok | 96.1 | 75.0 | 5 |
 | bedsheet_row | ok | 96.1 | 75.0 | 5 |
 | l_sit_pull_up | ok | 96.0 | 75.0 | 5 |
+| pelvic_rotation_rx | ok | 96.0 | 83.9 | 5 |
 | band_assisted_pull_up | ok | 95.9 | 75.0 | 5 |
 | table_row | ok | 95.8 | 75.0 | 5 |
 | elevated_table_row | ok | 95.8 | 75.0 | 5 |

@@ -250,3 +250,20 @@ about 10 s). Hold is per rep; rest is between sets.
 
 Not set anywhere: which side (or both) for the one-leg exercises. The
 therapist says it in the Note field.
+
+## Lower back camera coach targets (2026-12, branch feat/lbp-camera)
+
+Measured on ONE demonstrator (Pawan's filmed demos) run through the real
+camera page, side view, 4:3 frame. Coach angles are in image space
+(normalised x/y, no aspect fix), so a different frame shape or camera
+height shifts them. None is signed off; the phone filming pass decides.
+
+| Coach | Signal | Targets (rest → peak) | Pawan's demo read |
+|---|---|---|---|
+| GLUTE_BRIDGE_SUPINE (live) | hip (shoulder–hip–ankle), knee, bodyAlignment | lying 168/53/124 → top 123/71/176 | lying 165-169/50-53/125-128, top 120-124/69-72/172-179 |
+| SLR_RX | straight leg's shoulder–hip–knee | 172 → 128 | flat 172-179, raised 124-127 |
+| KNEE_TO_CHEST_RX | smaller shoulder–hip–knee | hold 62 | holds 65-80 |
+| SIDELYING_ABD_RX | ankle gap / body length x100, cap 60 | 4 → 42 | stacked 1-5, lifted 45-54 |
+| PRONE_HIP_EXT_RX | lifted leg elevation deg x3.5, cap 18° | 5 → 50 | flat 1-3°, lifted 12-20° |
+| PELVIC_ROT_RX | higher knee above hip / body length x180 | 80 → 30 | knees up 74-88, lowered 20-47 |
+| SUPINE_ABD_RX | ankle spread % of hip width | 110 → 200 (unchanged) | not measured — demo is a side view |

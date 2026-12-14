@@ -112,3 +112,19 @@ Review before the branch is deployed:
 | Adductor Squeeze (new) | `exercise_catalog.py:491` | Whole text. Hook lying, soft ball or pillow between the knees, squeeze, hold, relax. Says it is guided by design. |
 | Pelvic Rotation (new) | `exercise_catalog.py:504` | Whole text. Hook lying, hands behind head, both knees lowered side to side, shoulders down. "Each side counts as one rep." Pawan's list said "pelvic tilt"; the clip is titled and shows pelvic rotation. |
 | Prone Hip Extension (new) | `exercise_catalog.py:517` | Whole text. Face down, head on folded arms, tighten the buttock, lift one straight leg a few inches, hold, lower; hips flat. Pawan's list said "hip extension in supine"; the clip is prone. |
+
+## Lower back camera coaches (2026-12, branch feat/lbp-camera — review before merge)
+
+Spoken and written lines the patient meets on the camera page. Source:
+`strength_app/static/strength_app/js/coach_dark.js` (setup cues, phase
+voices, range cue, camera position) and
+`strength_app/exercise_content_gap_fill.py` (QA page text).
+
+| Coach | Lines | What is new |
+|---|---|---|
+| Prone Hip Extension (new) | Setup: "Lie face down, legs straight, head resting on your folded arms." · "Tighten your buttock on the working side." · "Lift the straight leg a few inches off the floor, then hold." · "Lower slowly. Hips stay flat on the floor." Voices: "Legs flat" · "Lift the leg — knee straight" · "Hold" · "Lower slowly". Range cue: "Lift the straight leg a few inches". Fault cue (reused): "Keep that knee locked straight". Camera: "Place camera to your side at floor level while you lie face down. Full body visible, head to feet." | All new |
+| Pelvic Rotation (new) | Setup: "Lie on your back, knees bent, feet flat, hands behind your head." · "Keep your knees together and both shoulders on the floor." · "Slowly lower both knees to one side." · "Bring them back to the middle, then go to the other side." Voices: "Knees up, together" · "Lower both knees to one side" · "Hold" · "Back to the middle". Range cue: "Move both knees together, slowly". Camera: "Place camera to your side at floor level while you lie on your back with knees bent. Full body visible." | All new. Each side counts as one rep (the camera cannot tell left from right). |
+| Knee to Chest | Setup lines 1 and 3 now "Lie on your back, both legs straight." and "Clasp your hands around the knee and ease it in gently." | Match the demo (was "both legs relaxed", "clasp behind the thigh") |
+| Supine Hip Abduction | Setup lines 1-2 now "Lie on your back, hands on your chest." and "Bend the other knee, foot flat. Working leg straight, toes up." Camera: "Place camera on the floor beyond your feet, looking up your body. Both legs and hips visible." | Match the demo start position |
+| Camera position card | Labels "Side view" · "Front view" · "Camera at your feet", then the coach's camera sentence above | New card before Start Camera |
+| QA-page text | `prone_hip_extension_rx`, `pelvic_rotation_rx` (new entries); `knee_to_chest_rx` (hands around the knee; "hold for the time your therapist set"); `supine_hip_abduction_rx` (start position) | Written from the demos |

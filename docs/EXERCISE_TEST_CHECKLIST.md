@@ -301,3 +301,21 @@ Generated from `exercise_targets.json` (regenerate with
 | windshield_wiper | ok (100.0) | no (guided mode) |  |
 | worlds_greatest_stretch | ok (87.1) | no (guided mode) |  |
 | wrist_forearm_stretch | n/a (hold/manual) | no (guided mode) |  |
+
+## 2026-12-14 clip walks — lower back protocol (NOT the phone pass)
+
+Pawan's filmed demos played as the camera into the real patient camera
+page (headless desktop Chrome, MediaPipe JS, 640x480 letterboxed frame),
+protocol doses as published from the builder. "Pass 2" = second play of
+the clip, coach fully ready. Harness + logs:
+`worktrees/audit/lbp/cam/` (coach_walk.mjs, walk_p_*.log).
+
+| key | js_type | reps in clip | pass 2 result |
+|---|---|---|---|
+| straight_leg_raise_rx | SLR_RX | 2 full + 1 still up at clip end | 1 counted, 2 partial (demo holds 10-14 s; ghost lowers after the 5 s hold) |
+| supine_hip_abduction_rx | SUPINE_ABD_RX | — | 0: demo is a side view, coach needs the feet view — NOT checked |
+| glute_bridge | GLUTE_BRIDGE_SUPINE | 2 | 2 (was 0 before the target fix) |
+| knee_to_chest_rx | KNEE_TO_CHEST_RX | 3 holds | 26 s of hold timed |
+| sidelying_hip_abduction_rx | SIDELYING_ABD_RX | 2 | 2 (was 0) |
+| pelvic_rotation_rx | PELVIC_ROT_RX | 6 sides | 5 |
+| prone_hip_extension_rx | PRONE_HIP_EXT_RX | 4 | 4 |

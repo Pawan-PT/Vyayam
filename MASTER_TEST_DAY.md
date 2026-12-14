@@ -762,3 +762,16 @@ Laptop for the therapist, phone 375 x 667 for the patient. Seeded demo (`seed_th
 9. Glute Bridge opens the camera coach. Its reference clip (Video Mode) is Pawan's bridging rep, not the old drawn clip.
 10. "Copy last week" on the builder: the new week keeps every hold value.
 11. Known gaps to see, not bugs to file: the camera coach does not use the Hold value; Supine Hip Abduction from a side camera shows little movement; the clips still carry their burned-in titles.
+
+## Part W — Lower back protocol on camera (branch feat/lbp-camera)
+
+Real phone over HTTPS (camera needs it), seeded demo, the lower back protocol published for Anika (Part V steps 1-5). Follow `docs/FILMING_PROTOCOL.md` for the five checks on each camera exercise.
+
+1. Patient phone: open Straight Leg Raise. Before you tap Start Camera, the dark camera box shows a small sketch, "📷 Side view" and one sentence saying where the phone goes. The set card reads "3×10 reps · hold 5s each · rest 30s". "How to do it:" shows the same text as the guided page.
+2. Put the phone where the card says (floor level, at your side, landscape, whole body in view). Tap Start Camera. Within a few seconds you hear "Ready…". If you hear "I can't see you clearly" for long, shift a little — lying side-on hides the far side of the body.
+3. Do 5 good raises following the ghost; hold each until the ghost lowers (5 s). The counter shows 5. Then 2 half raises: they show as "+N partial", not as reps.
+4. Repeat steps 1-3 for Glute Bridge (side view), Knee to Chest (side view, hold timer counts while the knee is drawn in), Side-lying Hip Abduction (front view: lie on your side facing the phone), Pelvic Rotation (side view; each side is one rep) and Prone Hip Extension (side view, face down).
+5. Supine Hip Abduction: the card says "Camera at your feet". This coach has never been checked on film. Do the five checks and write the result in `docs/EXERCISE_TEST_CHECKLIST.md`.
+6. Adductor Squeeze: no camera. The guided page shows the clip and a count-along pacer: "squeeze 5s, relax 3s" (5 s = the hold the therapist set).
+7. Change Straight Leg Raise's hold to 8 in the builder and publish. On the phone the set card says "hold 8s each" and the ghost holds 8 s before "Lower slowly".
+8. Any coach that fails a check: note it; it goes back to dark (`v2_ghost_supported: False`) before merge.

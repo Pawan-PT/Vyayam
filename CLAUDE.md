@@ -61,6 +61,15 @@ JS lives in `coach_dark.js` (node: coach_dark.test.mjs); integrity suite:
 `strength_app/tests/test_camera_dark.py`. QA surface: `/therapist/qa/dark-coaches/`
 (therapist-only, writes nothing). prone_glute_squeeze + ankle_pumps are
 PERMANENTLY guided (reason in their catalog descriptions).
+**2026-12, branch `feat/lbp-camera` (not merged):** for the lower back protocol, at
+Pawan's request, straight_leg_raise_rx, knee_to_chest_rx, supine_hip_abduction_rx and
+sidelying_hip_abduction_rx are flipped LIVE, and two new coaches ship LIVE:
+prone_hip_extension_rx, pelvic_rotation_rx (`LIVE` set in test_camera_dark.py).
+Targets were measured on Pawan's filmed demos run through the real camera page
+(docs/UNSIGNED_DEFAULTS.md). Phone filming pass + mentor pass still owed before merge;
+supine_hip_abduction_rx was never checked on film. adductor squeeze = PERMANENTLY
+guided (isometric). Coach angles are image-space (normalised x/y, no aspect fix):
+they shift with frame shape and camera height.
 **Flip procedure (per exercise, ONLY after its filming-protocol pass + the
 matching MASTER_TEST_DAY Part H-2026-07 walk):** set `"v2_ghost_supported": True`
 on the catalog entry — one line; the key is already wired. Cue strings are in
