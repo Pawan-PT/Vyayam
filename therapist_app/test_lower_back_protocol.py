@@ -16,6 +16,7 @@ from django.core.management import call_command
 from django.db.models import Max
 from django.test import TestCase
 from django.urls import reverse
+from django.utils.html import escape
 
 from .exercise_catalog import EXERCISES_BY_ID, PROTOCOLS
 from .models import Prescription, PrescriptionItem, TherapistPatientLink
@@ -52,10 +53,13 @@ class TestLowerBackProtocolData(TestCase):
             self.assertTrue(0 <= x['hold_seconds'] <= 300, x)
             self.assertTrue(0 <= x['rest_seconds'] <= 600, x)
 
-    def test_only_the_audited_bridge_coach_uses_the_camera(self):
-        camera = [x['exercise_id'] for x in LOWER_BACK['items']
-                  if EXERCISES_BY_ID[x['exercise_id']]['v2_ghost_supported']]
-        self.assertEqual(camera, ['ex_glute_bridge'])
+    def test_every_exercise_but_the_squeeze_uses_the_camera(self):
+        # 2026-12 (feat/lbp-camera): seven camera coaches. The adductor
+        # squeeze is isometric — nothing visible moves — so it stays guided
+        # with the squeeze pacer instead of a fabricated camera count.
+        guided = [x['exercise_id'] for x in LOWER_BACK['items']
+                  if not EXERCISES_BY_ID[x['exercise_id']]['v2_ghost_supported']]
+        self.assertEqual(guided, ['ex_adductor_squeeze'])
 
 
 class _SeededTherapistMixin:
@@ -152,19 +156,28 @@ class TestPatientWalksTheProtocol(_SeededTherapistMixin, TestCase):
             self.assertEqual(resp.status_code, 200, entry['name'])
             html = resp.content.decode()
             templates = {t.name for t in resp.templates if t.name}
+            how_to = escape(entry['description'][:40])
             if entry['v2_ghost_supported']:
-                # Glute bridge: the live camera coach, demo clip in VIDEO_MODE.
+                # Camera coach page: its key, the camera-position card, the
+                # catalog how-to text, and the therapist's hold.
                 self.assertIn('strength_app/v1_exercise_execute.html', templates)
-                self.assertIn('"glute_bridge"', html)
+                self.assertIn(f'const EXERCISE_ID   = "{entry["v2_exercise_key"]}";', html)
+                self.assertIn('id="camPositionCard"', html)
+                self.assertIn('<strong>How to do it:</strong> ' + how_to, html)
+                self.assertIn(f'const HOLD_SECONDS    = parseInt("{x["hold_seconds"]}", 10)', html)
+                if x['hold_seconds']:
+                    self.assertIn(f"· hold {x['hold_seconds']}s each", html)
+                else:
+                    self.assertNotIn('s each ·', html)
             else:
                 self.assertIn('strength_app/therapist_session_exercise.html', templates)
                 # A multi-line {# #} is not a Django comment: it leaked as
                 # visible text above the demo clip until 2026-12.
                 self.assertNotIn('{#', html)
                 self.assertIn(f"videos/{entry['v2_exercise_key']}.mp4", html)
-                self.assertIn(entry['description'][:40], html)
-                if x['hold_seconds']:
-                    self.assertIn('Hold each rep', html)
-                    self.assertIn(f"<strong>{x['hold_seconds']}s</strong>", html)
-                else:
-                    self.assertNotIn('Hold each rep', html)
+                self.assertIn(how_to, html)
+                self.assertIn('Hold each rep', html)
+                self.assertIn(f"<strong>{x['hold_seconds']}s</strong>", html)
+                # Adductor squeeze: the squeeze pacer, timed to the hold.
+                self.assertIn('Count-along pacer', html)
+                self.assertIn(f"squeeze {x['hold_seconds']}s, relax 3s", html)

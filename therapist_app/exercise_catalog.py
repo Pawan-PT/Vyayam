@@ -395,7 +395,9 @@ EXERCISES = [
         "movement_pattern": "Activation",
         "equipment": "None",
         "video_url": "",
-        "v2_ghost_supported": False,  # DARK — flip after filming protocol
+        # 2026-12 LIVE on feat/lbp-camera: counted on Pawan's filmed demo
+        # through the real camera page. Phone filming pass still owed.
+        "v2_ghost_supported": True,
         "v2_exercise_key": "straight_leg_raise_rx",
         "description": "Lie on your back, working leg straight, other knee bent with the foot flat. Tighten the thigh to lock the knee fully straight, then lift the straight leg to about the height of the bent knee. Hold briefly and lower slowly with control. Keep the knee dead straight throughout — the lift comes from the hip, not a bending knee.",
         "default_sets": 3,
@@ -408,7 +410,10 @@ EXERCISES = [
         "movement_pattern": "Activation",
         "equipment": "None",
         "video_url": "",
-        "v2_ghost_supported": False,  # DARK — flip after filming protocol
+        # 2026-12 LIVE on feat/lbp-camera at Pawan's request. NOT checked on
+        # film: the demo clip is a side view, this coach needs the camera at
+        # the feet. A feet-end clip is owed before merge.
+        "v2_ghost_supported": True,
         "v2_exercise_key": "supine_hip_abduction_rx",
         "description": "Lie on your back with your hands on your chest. Bend the other knee with the foot flat; the working leg stays straight. Keeping the knee straight and toes pointing to the ceiling, slide the working leg out to the side along the floor as far as is comfortable, then bring it slowly back to the middle. Keep the pelvis level and the toes facing up — don't let the leg roll outward.",
         "default_sets": 3,
@@ -421,7 +426,9 @@ EXERCISES = [
         "movement_pattern": "Mobility",
         "equipment": "None",
         "video_url": "",
-        "v2_ghost_supported": False,  # DARK — flip after filming protocol
+        # 2026-12 LIVE on feat/lbp-camera: hold timed on Pawan's filmed demo
+        # through the real camera page. Phone filming pass still owed.
+        "v2_ghost_supported": True,
         "v2_exercise_key": "knee_to_chest_rx",
         "description": "Lie on your back with both legs straight. Bring one knee up toward your chest and clasp your hands around it, drawing the knee in until you feel a comfortable stretch in the hip and lower back. Keep the other leg straight and relaxed on the floor. Hold, breathe, then let go and lower the leg slowly. Move gently — never force the range.",
         "default_sets": 3,
@@ -434,7 +441,9 @@ EXERCISES = [
         "movement_pattern": "Activation",
         "equipment": "None",
         "video_url": "",
-        "v2_ghost_supported": False,  # DARK — flip after filming protocol
+        # 2026-12 LIVE on feat/lbp-camera: counted on Pawan's filmed demo
+        # through the real camera page. Phone filming pass still owed.
+        "v2_ghost_supported": True,
         "v2_exercise_key": "sidelying_hip_abduction_rx",
         "description": "Lie on your side with your head resting on your lower arm, bottom leg bent for support, top leg straight and in line with your body. Keeping the top leg straight and toes pointing forward (not up), lift it toward the ceiling to about 30–45°, then lower slowly. Keep the hips stacked and don't roll backward — it's a pure sideways lift driven by the outer hip.",
         "default_sets": 3,
@@ -481,11 +490,11 @@ EXERCISES = [
         "default_rest_seconds": 60,
     },
     # ------------------------------------------------------------------
-    # LOWER BACK PROTOCOL additions (2026-12) — GUIDED, written from
-    # Pawan's filmed demos. v2_exercise_key names the demo video only
-    # (videos/<key>.mp4, shown on the guided page); ghost stays False until
-    # each passes docs/FILMING_PROTOCOL.md. Not '_rx', so the QA dark-coach
-    # surface never lists them.
+    # LOWER BACK PROTOCOL additions (2026-12), written from Pawan's filmed
+    # demos. Adductor Squeeze stays GUIDED (squeeze pacer). Pelvic Rotation
+    # and Prone Hip Extension run camera coaches (*_rx keys, coach_dark.js)
+    # whose targets were measured on those demos; videos/<key>.mp4 is the
+    # filmed demo for both pages. Phone filming pass still owed.
     # ------------------------------------------------------------------
     {
         "exercise_id": "ex_adductor_squeeze",
@@ -506,8 +515,8 @@ EXERCISES = [
         "movement_pattern": "Mobility",
         "equipment": "None",
         "video_url": "",
-        "v2_ghost_supported": False,
-        "v2_exercise_key": "pelvic_rotation",
+        "v2_ghost_supported": True,
+        "v2_exercise_key": "pelvic_rotation_rx",
         "description": "Lie on your back with both knees bent, feet flat and hands behind your head. Keeping your knees together and both shoulders on the floor, slowly lower both knees to one side as far as is comfortable, then bring them back to the middle and lower them to the other side. Move slowly and stay in a pain-free range. Each side counts as one rep.",
         "default_sets": 2,
         "default_reps": 10,
@@ -519,8 +528,8 @@ EXERCISES = [
         "movement_pattern": "Activation",
         "equipment": "None",
         "video_url": "",
-        "v2_ghost_supported": False,
-        "v2_exercise_key": "prone_hip_extension",
+        "v2_ghost_supported": True,
+        "v2_exercise_key": "prone_hip_extension_rx",
         "description": "Lie face down with your legs straight and your head resting on your folded arms. Tighten your buttock, then lift one straight leg a few inches off the floor, hold, and lower it slowly. Keep your hips flat on the floor — don't twist or arch your lower back. Repeat with the other leg.",
         "default_sets": 3,
         "default_reps": 10,

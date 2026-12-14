@@ -455,15 +455,9 @@ class TestE11CatalogRegistryIntegrity(TestCase):
     the suite, not ship silently. Also the dark-coach invariant: a
     ghost-supported entry always names a camera-tracked key with phases."""
 
-    # Guided-only demo keys (2026-12 lower back protocol): no registry module
-    # exists for the movement, so the key only names the filmed demo
-    # (videos/<key>.mp4, read by the guided page). Each must stay guided and
-    # keep its video on disk. Add a key here only for that case.
-    VIDEO_ONLY_KEYS = {'pelvic_rotation'}
-
     def test_catalog_keys_resolve(self):
         from therapist_app.exercise_catalog import EXERCISES
-        from strength_app.cv_targets import get_cv_config, get_video_mode_exercises
+        from strength_app.cv_targets import get_cv_config
         try:
             from strength_app.exercise_system.exercise_registry_v2 import (
                 EXERCISE_METADATA,
@@ -471,18 +465,12 @@ class TestE11CatalogRegistryIntegrity(TestCase):
         except Exception:            # mediapipe-free env: registry side skips
             EXERCISE_METADATA = None
 
-        filmed = set(get_video_mode_exercises())
         for entry in EXERCISES:
             key = entry.get('v2_exercise_key') or ''
             if entry.get('v2_ghost_supported'):
                 self.assertTrue(
                     key, f"{entry['exercise_id']}: ghost-supported, no key")
             if not key:
-                continue
-            if key in self.VIDEO_ONLY_KEYS:
-                self.assertFalse(entry.get('v2_ghost_supported'),
-                                 f'{key}: a video-only key cannot drive a camera coach')
-                self.assertIn(key, filmed, f'{key}: video-only key without its demo video')
                 continue
             cfg = get_cv_config(key)
             if entry.get('v2_ghost_supported'):
@@ -565,8 +553,8 @@ class TestPhase4VideoModeAutoDetect(TestCase):
         'bulgarian_split_squats', 'clamshells', 'db_shoulder_press_rx',
         'dead_bug', 'dumbbell_rowing', 'full_squats', 'glute_bridge',
         'goblet_squat', 'knee_to_chest_rx', 'lateral_bound_and_stick',
-        'lateral_lunges', 'lunges', 'pelvic_rotation',
-        'prone_hip_extension', 'prone_knee_bend_rx', 'push_ups',
+        'lateral_lunges', 'lunges', 'pelvic_rotation_rx',
+        'prone_hip_extension_rx', 'prone_knee_bend_rx', 'push_ups',
         'sidelying_hip_abduction_rx', 'single_leg_balance_rx',
         'single_leg_hop_forward', 'single_leg_hop_lateral',
         'single_leg_landing', 'single_leg_rdl', 'static_hip_adductors',

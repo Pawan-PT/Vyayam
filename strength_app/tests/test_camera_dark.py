@@ -1,12 +1,14 @@
 """
 2026-07 dark camera coaches — per-exercise integrity suite.
 
-Every dark coach must satisfy ALL of (manifest-driven; one row per
+Every *_rx coach must satisfy ALL of (manifest-driven; one row per
 exercise, appended as each coach lands):
   registry entry · exercise_targets camera entry with phases · catalog
-  v2_exercise_key wired but v2_ghost_supported STILL False (the dark
-  invariant) · content entry · new cue ids synced between coach_dark.js,
-  coach_core.js CUES and report_builder.py CUE_TEXT (forever-rule).
+  v2_exercise_key wired · v2_ghost_supported True ONLY for the keys in
+  LIVE (2026-12 lower back protocol, switched on at Pawan's request after
+  each counted on his filmed demo; every other row stays DARK) · content
+  entry · new cue ids synced between coach_dark.js, coach_core.js CUES and
+  report_builder.py CUE_TEXT (forever-rule).
 """
 
 import json
@@ -41,10 +43,23 @@ DARK_COACHES = {
     'db_shoulder_press_rx': ('ex_db_shoulder_press', 'PRESS_DB_RX', False,
                              ['press_even']),
     'band_row_rx': ('ex_band_row', 'ROW_BAND_RX', False, ['row_sit_tall']),
+    # 2026-12 lower back protocol coaches
+    'prone_hip_extension_rx': ('ex_prone_hip_extension', 'PRONE_HIP_EXT_RX',
+                               False, []),
+    'pelvic_rotation_rx': ('ex_pelvic_rotation', 'PELVIC_ROT_RX', False, []),
+}
+
+# 2026-12: switched on for the lower back protocol (feat/lbp-camera). Each
+# was walked on Pawan's filmed demo through the real camera page, except
+# supine_hip_abduction_rx (his clip is a side view; this coach needs the
+# feet view). The phone filming pass is still owed before merge.
+LIVE = {
+    'straight_leg_raise_rx', 'knee_to_chest_rx', 'supine_hip_abduction_rx',
+    'sidelying_hip_abduction_rx', 'prone_hip_extension_rx', 'pelvic_rotation_rx',
 }
 
 # Cue ids the dark coaches reuse from the existing registry.
-REUSED_CUE_IDS = {'hips_level', 'hips_stacked'}
+REUSED_CUE_IDS = {'hips_level', 'hips_stacked', 'slr_knee_straight'}
 
 
 def _targets():
@@ -93,12 +108,12 @@ class TestDarkCoachIntegrity(TestCase):
             self.assertEqual(cfg.get('js_type'), js_type, key)
             self.assertTrue(cfg.get('phases'), f'{key}: no phase targets')
             self.assertEqual(bool(cfg.get('is_hold')), is_hold, key)
-            # 3. DARK invariant: key wired, flag STILL False
+            # 3. key wired; the flag is True only for the LIVE set
             entry = EXERCISES_BY_ID[ex_id]
             self.assertEqual(entry['v2_exercise_key'], key, ex_id)
-            self.assertFalse(
-                entry['v2_ghost_supported'],
-                f'{ex_id}: DARK FLAG FLIPPED — not allowed this cycle')
+            self.assertEqual(
+                entry['v2_ghost_supported'], key in LIVE,
+                f'{ex_id}: camera flag does not match the LIVE manifest')
             # 4. content
             self.assertIn(key, EXERCISE_CONTENT_GAP_FILL, key)
             content = EXERCISE_CONTENT_GAP_FILL[key]
@@ -157,8 +172,9 @@ class TestQaDarkCoachesPage(TestCase):
         body = resp.content.decode()
         for key in DARK_COACHES:
             self.assertIn(key, body, key)
-        # every row is still DARK — the flags must not flip this cycle
-        self.assertEqual(body.count('>DARK<'), len(DARK_COACHES))
+        # the badge follows the catalog flag: LIVE rows vs still-DARK rows
+        self.assertEqual(body.count('>LIVE<'), len(LIVE))
+        self.assertEqual(body.count('>DARK<'), len(DARK_COACHES) - len(LIVE))
 
     def test_run_page_is_qa_mode_with_no_capture_endpoints(self):
         self.client.force_login(self.t_user)

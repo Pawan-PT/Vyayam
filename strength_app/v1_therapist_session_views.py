@@ -283,6 +283,8 @@ def therapist_session_exercise(request, idx):
     pacer_mode = {
         'ex_ankle_pumps': 'interval',
         'ex_prone_glute_squeeze': 'squeeze_cycle',
+        # 2026-12: an isometric squeeze — no visible movement to track.
+        'ex_adductor_squeeze': 'squeeze_cycle',
     }.get(item.exercise_id, '')
 
     ctx = {
@@ -335,6 +337,9 @@ def _render_v2_ghost(request, patient, enriched, idx, total, is_last):
         'tempo_parts':    tempo_parts,
         'rest_seconds':   item.rest_seconds,
         'prescribed_rest': item.rest_seconds,
+        # 2026-12: the therapist's per-rep hold — shown on the set card and
+        # used as the ghost's hold length.
+        'hold_seconds':   item.hold_seconds,
         'is_unilateral':  meta.get('unilateral', False),
         'mind_muscle_cue': content.get('mind_muscle_cue_en', ''),
         'form_cues':      content.get('form_cues_en', []),
@@ -361,6 +366,9 @@ def _render_v2_ghost(request, patient, enriched, idx, total, is_last):
         # C2: the therapist's per-exercise cue, shown as escaped HTML on the
         # camera screen (never injected into an inline JS block).
         'therapist_note':     item.notes,
+        # 2026-12: the catalog how-to text the guided page shows — kept
+        # when the exercise runs on camera. Escaped HTML, never inline JS.
+        'exercise_description': enriched['description'],
     }
     return render(request, 'strength_app/v1_exercise_execute.html', ctx)
 
