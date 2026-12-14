@@ -379,10 +379,18 @@ def football_assessment_results(request):
         fp.ybalance_score = int(yb_data['score'])
 
     # Compute derived fields
+    # Step 11 fix 1 (A s4_07): the raw scores above are saved as is. For a
+    # held outdoor athlete the level and plyometric tier may not rise above
+    # their stored values (a default counts as stored); a lower one applies.
+    _old_level, _old_tier = fp.football_level or 1, fp.plyometric_cleared or 'none'
     fp.compute_level()
     fp.compute_lsi()
     fp.compute_fv_tendency()
     fp.check_plyometric_gate()
+    from .environment_safety import gate_holds, lower_tier
+    if gate_holds(patient):
+        fp.football_level = min(fp.football_level, _old_level)
+        fp.plyometric_cleared = lower_tier(_old_tier, fp.plyometric_cleared)
     fp.season_phase = request.session.pop('football_season_phase', 'in_season')
     fp.save()
 
@@ -463,7 +471,10 @@ def football_reassessment_check(patient):
     return weeks_since >= 4
 
 
-def football_update_after_session(patient):
+PLYO_TIERS = ('none', 'low_load', 'moderate_load', 'high_load')
+
+
+def football_update_after_session(patient, no_increase=False):
     """
     Called after each workout session completes.
     Updates HSR weeks tracking, re-checks plyometric gate, and records
@@ -489,6 +500,7 @@ def football_update_after_session(patient):
         pass
 
     # Re-check plyometric gate
+    _before_tier = fp.plyometric_cleared or 'none'
     fp.check_plyometric_gate()
 
     # If no SLS (single-leg squat) capability, keep plyometrics locked
@@ -499,6 +511,11 @@ def football_update_after_session(patient):
     except Exception:
         pass
 
+    # Step 11 (A s4_07): while the heat gate holds, no plyometric unlock; a
+    # lower tier (an ease) still applies.
+    if no_increase and _before_tier in PLYO_TIERS and fp.plyometric_cleared in PLYO_TIERS \
+            and PLYO_TIERS.index(fp.plyometric_cleared) > PLYO_TIERS.index(_before_tier):
+        fp.plyometric_cleared = _before_tier
     fp.save(update_fields=['hsr_weeks_completed', 'hsr_phase_start_week', 'plyometric_cleared'])
 
 

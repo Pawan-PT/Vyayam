@@ -1598,6 +1598,28 @@ class AirQualityReading(models.Model):
         return f"{self.patient_id} AQI {self.aqi} {self.reading_date}"
 
 
+class HeatEntry(models.Model):
+    """Build step 11 (E-E1, E-E4, E-E5; A s4_07 input): what the athlete told
+    the pre-session check about heat today. Counts only on its own entry
+    date (environment_safety.current_heat_entry). No temperature, no
+    location: the place is the athlete's own session."""
+    from .environment_safety import IMD_ALERT_CHOICES
+    patient = models.ForeignKey(PatientProfile, on_delete=models.CASCADE,
+                                related_name='heat_entries')
+    entry_date = models.DateField()
+    imd_alert = models.CharField(max_length=20, choices=IMD_ALERT_CHOICES)
+    new_to_heat = models.BooleanField(null=True, blank=True)
+    wbgt = models.DecimalField(max_digits=4, decimal_places=1, null=True, blank=True)
+    wbgt_measured = models.BooleanField(null=True, blank=True)
+    entered_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ['-entered_at', '-id']
+
+    def __str__(self):
+        return f"{self.patient_id} heat {self.imd_alert} {self.entry_date}"
+
+
 class SupplementLog(models.Model):
     """Build step 12 (E-S1, E-S2, E-S3): one supplement the athlete logged.
     Least data: the product kind (E-S2 needs it) and the time. No name, no

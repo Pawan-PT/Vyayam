@@ -946,17 +946,24 @@ def onboarding_asymmetry(request):
         # — back-navigating through onboarding and resubmitting this step
         # used to create DUPLICATE baseline StrengthProfile rows,
         # corrupting assessment history and the radar chart.
+        # Step 11 fix 1 (A s4_07): for a held outdoor athlete a pattern score
+        # may not rise above the stored one (the assessment-1 row, else the
+        # newest profile); a lower one applies; no profile = first placement.
+        _scores = dict(squat_score=get_score('squat_test'), hinge_score=min(hinge_left, hinge_right),
+                       push_score=get_score('push_test'), pull_score=get_score('pull_test'),
+                       core_score=get_score('core_test'), rotate_score=min(rotate_left, rotate_right),
+                       lunge_score=min(lunge_left, lunge_right))
+        from .environment_safety import gate_holds
+        if gate_holds(patient):
+            _prior = (StrengthProfile.objects.filter(patient=patient, assessment_number=1).first()
+                      or StrengthProfile.objects.filter(patient=patient).order_by('-assessed_at', '-pk').first())
+            if _prior is not None:
+                _scores = {k: min(v, getattr(_prior, k) or v) for k, v in _scores.items()}
         profile, _created = StrengthProfile.objects.update_or_create(
             patient=patient,
             assessment_number=1,
             defaults=dict(
-                squat_score=get_score('squat_test'),
-                hinge_score=min(hinge_left, hinge_right),
-                push_score=get_score('push_test'),
-                pull_score=get_score('pull_test'),
-                core_score=get_score('core_test'),
-                rotate_score=min(rotate_left, rotate_right),
-                lunge_score=min(lunge_left, lunge_right),
+                **_scores,
 
                 hinge_left=hinge_left,   hinge_right=hinge_right,
                 lunge_left=lunge_left,   lunge_right=lunge_right,

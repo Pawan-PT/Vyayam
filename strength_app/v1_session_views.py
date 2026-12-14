@@ -503,6 +503,10 @@ def v1_session_overview(request):
     }
     from .environment_safety import air_note  # step 9: E-A2 or missing-reading note
     context['air_note'] = air_note(patient)
+    from .environment_safety import heat_notes  # step 11: E-E1, E-E4, E-E5 (outdoor)
+    context['heat_notes'] = heat_notes(patient)
+    from .environment_safety import gate_note  # step 11: A s4_07 asks for the data
+    context['heat_gate_note'] = gate_note(patient)
     return render(request, 'strength_app/v1_session_overview.html', context)
 
 
@@ -1260,7 +1264,8 @@ def v1_session_complete(request):
         state.save(update_fields=['total_sessions_this_cycle', 'current_week', 'weeks_since_deload'])
 
         # Phase advancement (uses the new advance_periodisation function)
-        advance_periodisation(patient)
+        from .environment_safety import heat_gate  # step 11 (A s4_07)
+        advance_periodisation(patient, no_increase=bool(heat_gate(patient)))
 
         # Re-read to get any updated phase from advance_periodisation
         state.refresh_from_db()
@@ -1365,7 +1370,8 @@ def v1_session_complete(request):
     if hasattr(patient, 'athlete_tier_active') and patient.athlete_tier_active:
         try:
             from .v1_football_views import football_update_after_session
-            football_update_after_session(patient)
+            from .environment_safety import heat_gate  # step 11 (A s4_07)
+            football_update_after_session(patient, no_increase=bool(heat_gate(patient)))
         except Exception:
             # DA-H4: clinical for athletes (plyo gate / HSR progression)
             logger.error('football post-session update failed for %s',

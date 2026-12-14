@@ -324,6 +324,8 @@ def generate_prescription(patient):
     }
 
     # ── Live capability from PatientFamilyCapability (preferred source) ───────
+    from .environment_safety import gate_holds  # step 11 fix 1 (A s4_07): no ladder step
+    _held = gate_holds(patient)
     live_caps = {
         pfc.family_id: pfc
         for pfc in PatientFamilyCapability.objects.filter(patient=patient)
@@ -389,7 +391,7 @@ def generate_prescription(patient):
 
             # ── Ladder advancement: if capability = 5, step up the ladder ──────
             # (capability resets to 3 at the new rung — patient starts fresh)
-            if pfc.ready_to_advance and cap_numeric >= 5:
+            if pfc.ready_to_advance and cap_numeric >= 5 and not _held:  # step 11 fix 1
                 next_idx = lvl_index + 1
                 if next_idx < len(chain['levels']):
                     lvl_index  = next_idx

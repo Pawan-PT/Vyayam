@@ -5,6 +5,9 @@
 {% block content %}
 <div class="max-w-xl mx-auto px-4 pt-4 pb-8 space-y-4">
   {# Step 9 (E-A2): outdoor athlete note, the rule's own words; or today's reading is missing. #}
+  {# Step 11: heat notices (E-E1, E-E4, E-E5), outdoor athletes only. #}
+  {% if heat_gate_note %}<p class="text-sm text-on-surface bg-surface-container-high rounded-lg px-4 py-3" data-heat-gate>{{ heat_gate_note }}</p>{% endif %}
+  {% for rule, line in heat_notes %}<p class="text-sm text-on-surface bg-surface-container-high rounded-lg px-4 py-3" data-heat-note="{{ rule }}">{{ line }}</p>{% endfor %}
   {% if air_note %}<p class="text-sm text-on-surface bg-surface-container-high rounded-lg px-4 py-3" data-air-note>{{ air_note }}</p>{% endif %}
 
   <!-- Top bar -->

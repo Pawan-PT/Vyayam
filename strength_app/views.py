@@ -302,6 +302,9 @@ def _update_capability_after_session(patient, comfortable, difficulty_rating, ex
         if fam:
             exercised_families.add(fam)
 
+    # Step 11 fix 1 (A s4_07): no capability rise for a held outdoor athlete.
+    from .environment_safety import gate_holds
+    held = gate_holds(patient)
     # Update each family's capability record
     for pfc in PatientFamilyCapability.objects.filter(
         patient=patient, family_id__in=exercised_families
@@ -318,7 +321,7 @@ def _update_capability_after_session(patient, comfortable, difficulty_rating, ex
             pfc.consecutive_comfortable_sessions = 0
 
         # Advance capability after 3 consecutive comfortable sessions
-        if pfc.consecutive_comfortable_sessions >= 3:
+        if pfc.consecutive_comfortable_sessions >= 3 and not held:
             old_cap = pfc.capability_numeric
             if old_cap < 5:
                 pfc.capability_numeric = old_cap + 1
@@ -340,7 +343,7 @@ def _update_capability_after_session(patient, comfortable, difficulty_rating, ex
                 pfc.progression_history_json = history
 
         # At capability 5 → flag ready to advance to next ladder rung
-        if pfc.capability_numeric >= 5:
+        if pfc.capability_numeric >= 5 and not held:  # step 11 fix 1: no new advance flag
             pfc.ready_to_advance = True
         
         # Update weeks (roughly every 7 sessions = 1 week if exercising daily)
@@ -608,6 +611,27 @@ def save_gate_test_result(request: HttpRequest):
             notes=notes,
         )
 
+        # Step 11 fix 1 (A s4_07): the raw result above is saved as is. For a
+        # held outdoor athlete the stored placement may not rise above its
+        # value before this request; a lower one applies; a first placement
+        # (nothing stored before for this family) is allowed.
+        from .environment_safety import gate_holds, prior_capability
+        _ready = (capability == 'easy')
+        if gate_holds(patient):
+            _gtr = GateTestResult.objects.filter(patient=patient,
+                                                 exercise_family=family['family_id']).order_by('-pk').first()
+            _prior = prior_capability(patient, family['family_id'], before_pk=_gtr.pk if _gtr else None)
+            if _prior and (final_level_index, cap_numeric) > (_prior['level_index'], _prior['capability_numeric']):
+                final_level_index = min(_prior['level_index'], len(levels) - 1)
+                final_level = levels[final_level_index]
+                cap_numeric, capability = _prior['capability_numeric'], _prior['capability_string']
+                sets, reps = _prior['sets'], _prior['reps']
+                hold_dur = (_prior['hold'] if _prior['hold'] is not None
+                            else final_level.get('hold_duration', 0))
+                _ready = _prior['ready']
+            elif _prior and _ready and not _prior['ready']:
+                _ready = False
+
         # ── Update (or create) PatientFamilyCapability ─────────────────────────
         # This is the live health profile that the prescription engine reads from
         import datetime as _dt
@@ -627,7 +651,7 @@ def save_gate_test_result(request: HttpRequest):
                 'weeks_at_current_level': 0,
                 'sessions_at_current_level': 0,
                 'consecutive_comfortable_sessions': 0,
-                'ready_to_advance': (capability == 'easy'),
+                'ready_to_advance': _ready,
             }
         )
 
