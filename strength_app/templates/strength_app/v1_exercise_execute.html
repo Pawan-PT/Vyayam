@@ -2060,12 +2060,19 @@ async function startCamera() {
       // R6-P2: interim-live pending mentor review (MENTOR_REVIEW_QUEUE.md).
       commonMistake: 'Most common mistake: pushing through your toes. Keep your heels down and drive through them as you lift.',
       stanceCheck: null,
-      // Targets in degrees per glute_bridge_v2.py get_target_poses()
+      // 2026-12 evidence-backed fix: targets measured on Pawan's filmed
+      // bridge run through this page (side view, 4:3 frame). The old
+      // targets (hip 90→170, knee 95-100) never matched a real body: in
+      // image space shoulder–hip–ankle reads ~168° lying flat and ~123° at
+      // the top (it CLOSES as the hips rise), and the bent knee reads
+      // 50-72°. 'lying' never scored above ~45, so WAITING never ended and
+      // no rep could count. Bands checked: no phase target matches the
+      // opposite end position (scores 43-64 there).
       phases: [
-        { name: 'lying',    duration: 0,    joints: { hip: 90,  knee: 95,  bodyAlignment: 120 }, voice: 'Lie down — knees bent' },
-        { name: 'lifting',  duration: 1500, joints: { hip: 140, knee: 95,  bodyAlignment: 160 }, voice: 'Lift your hips' },
-        { name: 'top',      duration: 2000, joints: { hip: 170, knee: 100, bodyAlignment: 170 }, voice: 'Hold and squeeze' },
-        { name: 'lowering', duration: 1500, joints: { hip: 120, knee: 95,  bodyAlignment: 150 }, voice: 'Lower slowly' },
+        { name: 'lying',    duration: 0,    joints: { hip: 168, knee: 53, bodyAlignment: 124 }, voice: 'Lie down — knees bent' },
+        { name: 'lifting',  duration: 1500, joints: { hip: 140, knee: 64, bodyAlignment: 158 }, voice: 'Lift your hips' },
+        { name: 'top',      duration: 2000, joints: { hip: 123, knee: 71, bodyAlignment: 176 }, voice: 'Hold and squeeze' },
+        { name: 'lowering', duration: 1500, joints: { hip: 160, knee: 56, bodyAlignment: 132 }, voice: 'Lower slowly' },
       ],
       checkAngles: function(lm) {
         var ls = lm[LM.leftShoulder],  rs = lm[LM.rightShoulder];
