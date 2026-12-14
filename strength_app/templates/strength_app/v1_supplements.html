@@ -1,0 +1,46 @@
+{% extends 'strength_app/base_gamified.html' %}
+{% block title %}{{ page_text.title }} - VYAYAM{% endblock %}
+
+{% block content %}
+{# Step 12 (E-S1, E-S2, E-S3, E-S7, E-S8). Words in docs/MENTOR_REVIEW_QUEUE.md. No dose, no list. #}
+<div class="max-w-xl mx-auto px-4 pt-4 pb-8 space-y-4" data-supplements="{{ page }}">
+  <div class="bg-surface-container-lowest rounded-lg px-5 py-4">
+    <div class="text-lg font-extrabold text-on-surface">{{ page_text.title }}</div>
+  </div>
+
+  {% if page == 'log' %}
+  {% if logged %}<p class="text-sm font-bold text-primary" data-supplement-logged>{{ page_text.logged }}</p>{% endif %}
+  {% for rule, line in cards %}
+  <p class="bg-surface-container-high rounded-lg px-4 py-3 text-sm text-on-surface" data-rule="{{ rule }}">{{ line }}</p>
+  {% endfor %}
+  <form method="post" class="bg-surface-container-lowest rounded-lg p-5 space-y-3" data-supplement-form>
+    {% csrf_token %}
+    <div class="font-bold text-on-surface">{{ page_text.log_heading }}</div>
+    <fieldset>
+      <legend class="text-sm text-on-surface mb-2">{{ page_text.kind_label }}</legend>
+      {% for value, label in choices %}
+      <label class="block text-sm"><input type="radio" name="category" value="{{ value }}" required> {{ label }}</label>
+      {% endfor %}
+    </fieldset>
+    <button type="submit" class="w-full px-6 py-3 bg-gradient-to-r from-primary to-primary-container text-white font-bold rounded-xl">{{ page_text.log_button }}</button>
+  </form>
+  <div class="flex gap-2 flex-wrap">
+    <a href="{% url 'v1_supplement_banned_list' %}" class="px-4 py-2 bg-primary/10 text-primary font-bold text-sm rounded-xl no-underline">{{ page_text.banned_button }}</a>
+    <a href="{% url 'v1_supplement_dose' %}" class="px-4 py-2 bg-primary/10 text-primary font-bold text-sm rounded-xl no-underline">{{ page_text.dose_button }}</a>
+  </div>
+  {% elif page == 'banned' %}
+  <div class="bg-surface-container-lowest rounded-lg p-5 space-y-2" data-rule="E-S7">
+    <p class="text-sm text-on-surface">{{ e_s7 }}</p>
+    {% for label, url in links %}
+    <a href="{{ url }}" target="_blank" rel="noopener noreferrer" class="block text-sm font-bold text-primary" data-official-link>{{ label }}</a>
+    {% endfor %}
+  </div>
+  {% elif page == 'dose' %}
+  <p class="bg-surface-container-lowest rounded-lg p-5 text-sm text-on-surface" data-rule="E-S8">{{ e_s8 }}</p>
+  {% endif %}
+
+  {% if page != 'log' %}
+  <a href="{% url 'v1_supplements' %}" class="text-sm font-bold text-primary">{{ page_text.back }}</a>
+  {% endif %}
+</div>
+{% endblock %}

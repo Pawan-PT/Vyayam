@@ -25,6 +25,11 @@
          class="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-primary to-primary-container text-white font-bold text-sm rounded-xl no-underline">
         <i class="fas fa-plus text-xs"></i>Log Food
       </a>
+      {# Step 12: supplement guardrails page #}
+      <a href="{% url 'v1_supplements' %}"
+         class="inline-flex items-center gap-2 px-4 py-2 bg-primary/10 border border-primary/30 text-primary font-bold text-sm rounded-xl no-underline" data-supplements-link>
+        Supplements
+      </a>
       {% if np and np.mess_mode %}
       <a href="{% url 'v1_mess_mode' %}"
          class="inline-flex items-center gap-2 px-4 py-2 bg-primary/10 border border-primary/30 text-primary font-bold text-sm rounded-xl no-underline">
