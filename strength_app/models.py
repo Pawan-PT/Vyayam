@@ -1598,6 +1598,23 @@ class AirQualityReading(models.Model):
         return f"{self.patient_id} AQI {self.aqi} {self.reading_date}"
 
 
+class SupplementLog(models.Model):
+    """Build step 12 (E-S1, E-S2, E-S3): one supplement the athlete logged.
+    Least data: the product kind (E-S2 needs it) and the time. No name, no
+    brand, no dose. Never read by a plan engine or the safety arbiter."""
+    from .supplement_guard import CATEGORY_CHOICES  # one source for the kinds
+    patient = models.ForeignKey(PatientProfile, on_delete=models.CASCADE,
+                                related_name='supplement_logs')
+    category = models.CharField(max_length=20, choices=CATEGORY_CHOICES)
+    logged_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ['-logged_at', '-id']
+
+    def __str__(self):
+        return f"{self.patient_id} supplement {self.category} {self.logged_at:%Y-%m-%d}"
+
+
 # RTP Tier 1 models (strength_app/rtp/). Imported last so the registry sees them.
 from .rtp.models import (  # noqa: E402,F401
     AuditLog, CoachTherapistLink, AvailabilityStatus,

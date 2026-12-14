@@ -22,6 +22,7 @@ from . import v1_mind_lab_visitor_views as views_mind_lab_visitor
 from . import v1_pass_window_views as views_pass_window
 from . import v1_pass_window_visitor_views as views_pass_window_visitor
 from . import v1_nutrition_views as views_nutrition
+from . import v1_supplement_views as views_supplement
 from . import v1_therapist_session_views as views_thrx
 
 urlpatterns = [
@@ -201,6 +202,10 @@ urlpatterns = [
     path('nutrition/mess/',              views_nutrition.v1_mess_mode,           name='v1_mess_mode'),
     path('nutrition/api/search/',        views_nutrition.v1_food_search_api,     name='v1_food_search_api'),
     path('nutrition/api/quick-log/',     views_nutrition.v1_quick_log_api,       name='v1_quick_log_api'),
+    # Step 12: supplement and anti-doping guardrails (E-S1, E-S2, E-S3, E-S7, E-S8)
+    path('nutrition/supplements/',             views_supplement.v1_supplements,            name='v1_supplements'),
+    path('nutrition/supplements/banned-list/', views_supplement.v1_supplement_banned_list, name='v1_supplement_banned_list'),
+    path('nutrition/supplements/dose/',        views_supplement.v1_supplement_dose,        name='v1_supplement_dose'),
 
     # ========================================================================
     # PRE-MATCH STRETCHING
