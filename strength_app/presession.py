@@ -57,6 +57,10 @@ THERAPIST_ROUTES = frozenset({
     'therapist_session_today', 'therapist_session_exercise', 'therapist_session_start',
     'therapist_session_complete',
 })
+# Step 9: app session writes refused for an outdoor athlete on a red AQI day.
+# Post-session feedback is not listed: the view itself writes only results saved
+# before the red reading (with their pain) and otherwise writes nothing (fix 1).
+AIR_WRITE_ROUTES = WRITE_ROUTES - THERAPIST_ROUTES - {'v1_post_session_feedback'}
 
 
 def _newest_session_rows():
@@ -153,12 +157,21 @@ def presession_check(request):
             _refuse_return(patient)
         return _stopped(request, patient)
 
+    from . import environment_safety as env
     errors = False
+    air_error = ''
     answers = {}
+    air = {'aqi': '', 'aqi_date': _today(), 'aqi_source': ''}
     if request.method == 'POST':
         answers = {k: request.POST.get(k) for k in rt.question_keys()}
+        air = {k: str(request.POST.get(k) or '')[:80] for k in air}
+        reading, air_error = env.parse_input(air['aqi'], air['aqi_date'], air['aqi_source'])
+        if not air['aqi'] and not air['aqi_source']:
+            reading, air_error = None, ''  # step 9: the AQI is optional
         if any(v not in ('yes', 'no') for v in answers.values()):
             errors = True
+        elif air_error:
+            pass  # step 9: a bad AQI entry is shown again; no pass yet
         else:
             yes = [k for k, v in answers.items() if v == 'yes']
             if yes:
@@ -170,11 +183,14 @@ def presession_check(request):
             from .rtp import audit
             from .rtp import availability as av
             audit.log('presession_check', 'allowed', role=av.SYSTEM, patient=patient)
+            if reading:
+                env.save_reading(patient, reading)
             grant(request, patient)
             return redirect(nxt)
     return render(request, 'strength_app/presession_check.html', {
         'patient': patient, 'questions': [(k, q) for k, _, q, _ in rt.all_questions()],
         'answers': answers, 'errors': errors, 'next': nxt,
+        'air': air, 'air_error': air_error,
     })
 
 
@@ -200,6 +216,12 @@ class PreSessionGateMiddleware:
         return response
 
     @staticmethod
+    def _wants_json(request):
+        return (request.content_type == 'application/json'
+                or 'application/json' in request.headers.get('Accept', '')
+                or request.headers.get('x-requested-with') == 'XMLHttpRequest')
+
+    @staticmethod
     def _name(request):
         try:
             return resolve(request.path_info).url_name
@@ -217,14 +239,18 @@ class PreSessionGateMiddleware:
         if d['lane'] == BACK and not (name in THERAPIST_ROUTES and d['back_lane']
                                       and d['back_lane'].get('therapist_plan')):
             return None  # back lane: only a published therapist plan can start
+        if name in AIR_WRITE_ROUTES:  # step 9: no session row on a red AQI day (outdoor)
+            from .environment_safety import stop_response as air_stop_response
+            air = air_stop_response(request, patient, as_json=request.method != 'GET'
+                                    and self._wants_json(request))
+            if air is not None:
+                return air
         if has_pass(request, patient):
             return None
         url = reverse('presession_check')
         if request.method == 'GET':
             return redirect(url + '?' + urlencode({'next': request.get_full_path()}))
-        if (request.content_type == 'application/json'
-                or 'application/json' in request.headers.get('Accept', '')
-                or request.headers.get('x-requested-with') == 'XMLHttpRequest'):
+        if self._wants_json(request):
             return JsonResponse({'success': False, 'presession_required': True,
                                  'error': 'Please answer the safety questions first.',
                                  'check_url': url}, status=403)

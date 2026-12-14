@@ -1142,7 +1142,13 @@ def generate_v1_session(patient):
     # (step 3a, E-O4). Any of these: no app exercises, no swap. Amber and
     # green go on; the modifiers below are applied here, not there. ──────
     from .safety_arbiter import decide, stopped_session, STOP_LANES
+    from . import environment_safety as _env
     _decision = decide(patient)
+    # Step 9 (E-A3, E-A4): red AQI stops an outdoor athlete's session only.
+    # Red, hold and back lanes above win; no referral, no hold.
+    _air = _env.air_stop(patient) if _decision['lane'] not in STOP_LANES else None
+    if _air:
+        return _env.stopped_session(patient, _air)
     if _decision['lane'] in STOP_LANES:
         # Step 3b (E-O4, A s1_21): tell the treating therapist (one open
         # alert) whenever an injured user is stopped, also when a hold or a

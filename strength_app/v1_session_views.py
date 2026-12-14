@@ -25,6 +25,7 @@ from .models import (
     WorkoutSession, ExerciseExecution, SessionFeedback,
 )
 from .rtp import availability as rtp_availability, feedback as rtp_feedback
+from .environment_safety import air_stop as _air_stop  # step 9: red AQI, outdoor athlete
 from .v1_prescription_engine import generate_v1_session
 from .v1_safety_logic import compute_pattern_priorities, advance_periodisation
 
@@ -111,7 +112,7 @@ def _get_or_refresh_session_data(request, patient):
     # before a flag or hold) and never gets the demo session; the engine
     # returns the stop text. A stored stop is not reused once it clears.
     from .safety_arbiter import stops
-    stop = stops(patient)
+    stop = stops(patient) or bool(_air_stop(patient))  # step 9: red AQI, outdoor
     if stop:
         stored = None
 
@@ -149,8 +150,22 @@ def _get_or_refresh_session_data(request, patient):
 
     request.session['v1_session'] = data
     request.session['v1_session_date'] = today_str
-    request.session['v1_exercise_results'] = []
+    if data.get('safety_lane') == 'air':  # step 9 fix 2: keep only this athlete's results saved today before the red reading
+        from .environment_safety import red_day_results
+        request.session['v1_exercise_results'] = red_day_results(
+            patient, request.session.get('v1_exercise_results'))
+    else:
+        request.session['v1_exercise_results'] = []
     return data
+
+
+def _todays_workout(patient, workout_id):
+    """Step 9 fix 2: the feedback write this athlete made today, else False."""
+    from django.utils import timezone
+    if not workout_id:
+        return False
+    row = WorkoutSession.objects.filter(pk=workout_id, patient=patient).first()
+    return bool(row and timezone.localdate(row.session_date) == timezone.localdate())
 
 
 def _pattern_to_category(pattern):
@@ -486,6 +501,8 @@ def v1_session_overview(request):
         'pain_followup': pain_followup,
         'has_strength_profile': True,
     }
+    from .environment_safety import air_note  # step 9: E-A2 or missing-reading note
+    context['air_note'] = air_note(patient)
     return render(request, 'strength_app/v1_session_overview.html', context)
 
 
@@ -570,7 +587,7 @@ def v1_warmup(request):
 
     # Step 3a: no app warmup or conditioning for a back-lane user.
     from .safety_arbiter import stops  # step 5: red, hold or back lane
-    if stops(patient):
+    if stops(patient) or _air_stop(patient):  # step 9: red AQI, outdoor athlete
         return redirect('v1_session_overview')
 
     warmup_list = _DEMO_COACHED_WARMUP if patient.patient_id in _DEMO_PATIENT_IDS else _COACHED_WARMUP
@@ -591,7 +608,7 @@ def v1_execute_warmup_exercise(request, warmup_index):
 
     # Step 3a: no app warmup or conditioning for a back-lane user.
     from .safety_arbiter import stops  # step 5: red, hold or back lane
-    if stops(patient):
+    if stops(patient) or _air_stop(patient):  # step 9: red AQI, outdoor athlete
         return redirect('v1_session_overview')
 
     warmup_exercises = request.session.get('v1_warmup_exercises', [])
@@ -666,7 +683,7 @@ def v1_execute_exercise(request, exercise_index):
 
     # Step 3a: a plan stored before an injury flag was added never runs.
     from .safety_arbiter import stops  # step 5: red, hold or back lane
-    if stops(patient):
+    if stops(patient) or _air_stop(patient):  # step 9: red AQI, outdoor athlete
         request.session.pop('v1_session', None)
         return redirect('v1_session_overview')
 
@@ -724,7 +741,9 @@ def v1_save_exercise_result(request):
 
     # Step 3a fix 1: no exercise result is tracked for a back-lane user.
     from .back_lane import stop_response
-    stop = stop_response(request, patient, as_json=True)
+    from .environment_safety import stop_response as air_stop_response
+    stop = (stop_response(request, patient, as_json=True)
+            or air_stop_response(request, patient, as_json=True))  # step 9 fix 1: red AQI
     if stop:
         return stop
 
@@ -775,7 +794,8 @@ def v1_save_exercise_result(request):
         'pain_action':          str(data.get('pain_action', 'continue'))[:30],
         'skipped':              bool(data.get('skipped', False)),
     }
-    results.append(result)
+    from .environment_safety import stamp_result  # step 9 fix 2: athlete and save time
+    results.append(stamp_result(patient, result))
     request.session['v1_exercise_results'] = results
     request.session.modified = True
 
@@ -876,7 +896,7 @@ def v1_undo_last_result(request):
 
     # Step 3a fix 3: no app result is edited for a back-lane user.
     from .safety_arbiter import stops  # step 5: red, hold or back lane
-    if stops(patient):
+    if stops(patient) or _air_stop(patient):  # step 9 fix 1: red AQI, outdoor athlete
         return redirect('v1_session_overview')
 
     from django.urls import reverse
@@ -908,7 +928,7 @@ def v1_cooldown(request):
     # Step 3a fix 2: no stored app plan is served, recorded or advanced
     # for a back-lane user (no PeriodisationState change, no preview).
     from .safety_arbiter import stops  # step 5: red, hold or back lane
-    if stops(patient):
+    if stops(patient) or _air_stop(patient):  # step 9 fix 1: red AQI, outdoor athlete
         return redirect('v1_session_overview')
 
     session_data = request.session.get('v1_session', {})
@@ -946,7 +966,7 @@ def v1_conditioning_session(request):
 
     # Step 3a: no app warmup or conditioning for a back-lane user.
     from .safety_arbiter import stops  # step 5: red, hold or back lane
-    if stops(patient):
+    if stops(patient) or _air_stop(patient):  # step 9: red AQI, outdoor athlete
         return redirect('v1_session_overview')
 
     # Only for football athletes
@@ -1015,6 +1035,18 @@ def v1_post_session_feedback(request):
     from .safety_arbiter import stops  # step 5: red, hold or back lane
     if stops(patient):
         return redirect('v1_session_overview')
+    # Step 9 fix 1 (E-A3, E-A4): on a red AQI day an outdoor athlete's
+    # feedback writes only the results saved before the stop (saves are
+    # refused after it), with their pain reports. With none, nothing is
+    # written: no session row carries only the feedback.
+    # Fix 2: only this athlete's results saved today before the red reading.
+    if _air_stop(patient):
+        from .environment_safety import red_day_results
+        from .environment_safety import stop_response as air_stop_response
+        kept = red_day_results(patient, request.session.get('v1_exercise_results'))
+        request.session['v1_exercise_results'] = kept
+        if not kept:
+            return air_stop_response(request, patient)
 
     session_data = request.session.get('v1_session', {})
 
@@ -1183,6 +1215,8 @@ def v1_session_complete(request):
     # for a back-lane user (no PeriodisationState change, no preview).
     from .safety_arbiter import stops  # step 5: red, hold or back lane
     if stops(patient):
+        return redirect('v1_session_overview')
+    if _air_stop(patient) and not _todays_workout(patient, request.session.get('v1_workout_id')):  # step 9 fix 1, 2
         return redirect('v1_session_overview')
 
     feedback_id  = request.session.get('v1_feedback_id')

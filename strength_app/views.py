@@ -1273,6 +1273,13 @@ def exercise_detail(request: HttpRequest, exercise_id: str):
     return render(request, 'strength_app/exercise_detail.html', context)
 
 
+def _air_stop_page(request, patient, as_json=False):
+    """Step 9 fix 1 (E-A3, E-A4): the AQI stop for an outdoor or mixed athlete
+    on a red AQI day, else None. Called after back_lane.stop_response."""
+    from .environment_safety import stop_response as air_stop_response
+    return air_stop_response(request, patient, as_json=as_json)
+
+
 def exercise_execute(request, exercise_id):
     """Execute exercise with camera (from exercise library) — V1 template with ghost + voice."""
     patient_id = request.session.get('patient_id')
@@ -1284,7 +1291,7 @@ def exercise_execute(request, exercise_id):
     # Step 3a fix 1: a self-picked library exercise is app coaching, so a
     # back-lane user gets the lane text instead.
     from .back_lane import stop_response
-    stop = stop_response(request, patient)
+    stop = stop_response(request, patient) or _air_stop_page(request, patient)  # step 9 fix 1
     if stop:
         return stop
 
@@ -1353,7 +1360,7 @@ def stretch_protocol(request: HttpRequest):
     # Step 3a fix 2: the 12-stretch routine is an app plan, so GET and POST
     # both show the lane text to a back-lane user.
     from .back_lane import stop_response
-    stop = stop_response(request, patient)
+    stop = stop_response(request, patient) or _air_stop_page(request, patient)  # step 9 fix 1
     if stop:
         return stop
 
@@ -1384,7 +1391,7 @@ def stretch_execute(request: HttpRequest, stretch_index: int):
 
     patient = get_object_or_404(PatientProfile, patient_id=patient_id)
     from .back_lane import stop_response
-    stop = stop_response(request, patient)
+    stop = stop_response(request, patient) or _air_stop_page(request, patient)  # step 9 fix 1
     if stop:
         return stop
     stretch = PRE_MATCH_STRETCHES[stretch_index]
@@ -1414,7 +1421,8 @@ def save_stretch_result(request: HttpRequest):
 
     from .back_lane import stop_response
     patient = PatientProfile.objects.filter(patient_id=patient_id).first()
-    stop = stop_response(request, patient, as_json=True) if patient else None
+    stop = ((stop_response(request, patient, as_json=True)
+             or _air_stop_page(request, patient, as_json=True)) if patient else None)  # step 9 fix 1
     if stop:
         return stop
 

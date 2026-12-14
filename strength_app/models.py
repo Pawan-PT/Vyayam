@@ -1580,6 +1580,24 @@ class MindLabCheckIn(models.Model):
         return f"{self.athlete_id} {self.day_label} {self.created_at:%Y-%m-%d}"
 
 
+class AirQualityReading(models.Model):
+    """Build step 9 (E-A1 to E-A6): a CPCB AQI reading the athlete entered on
+    the pre-session check. It counts only on its own entry date, and only
+    when it is dated that day (environment_safety.current_reading)."""
+    patient = models.ForeignKey(PatientProfile, on_delete=models.CASCADE,
+                                related_name='air_quality_readings')
+    aqi = models.PositiveSmallIntegerField(validators=[MaxValueValidator(500)])
+    reading_date = models.DateField()
+    source = models.CharField(max_length=60)
+    entered_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ['-entered_at', '-id']
+
+    def __str__(self):
+        return f"{self.patient_id} AQI {self.aqi} {self.reading_date}"
+
+
 # RTP Tier 1 models (strength_app/rtp/). Imported last so the registry sees them.
 from .rtp.models import (  # noqa: E402,F401
     AuditLog, CoachTherapistLink, AvailabilityStatus,

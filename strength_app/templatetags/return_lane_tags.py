@@ -21,6 +21,8 @@ def stop_footer(patient, safety_lane=None, back_lane=None):
     try:
         from strength_app import safety_arbiter as sa
         from strength_app.rtp.return_lane import athlete_text
+        if safety_lane == 'air':  # step 9: AQI stop, no referral; the stop text says it all
+            return ''
         if patient is not None and not safety_lane:
             d = sa.decide(patient)
             safety_lane, back_lane = d['lane'], back_lane or d['back_lane']

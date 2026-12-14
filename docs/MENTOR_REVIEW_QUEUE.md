@@ -302,3 +302,19 @@ The return lane follows only the published plan of the treating therapist. The a
 | Athlete, stop page footer, hold or back lane after results are sent (step 8 fix 1, s5_24's own words) | "Results sent to your clinician." |
 
 No screen yet lets a therapist enter return criteria or a release (service functions only, owner ruling 2026-12-06).
+## Build step 9 - air quality (E-A1 to E-A6)
+
+Sign-off: the sports physician AND the product owner both sign E-A1 to E-A6 (round6_review #5; signoff_pack.md:58 and :169). The step 9 PR stays unmerged until both sign.
+
+The athlete enters an optional CPCB AQI with its date and source on the pre-session check. A reading counts only on the day it is entered and only when it is dated that day. Red AQI stops outdoor work only (training location outdoor or mixed, and the pitch tests: 20 m sprint and 505 change of direction). It is not a red-flag stop: no doctor text, no referral, no hold. Review before release:
+
+| Where | Words shown | Rule and its action text (rules_E.yaml) |
+|---|---|---|
+| Session page note, outdoor or mixed athlete, AQI 101-200; pitch test page | "Air quality today: AQI <n>. Shorten or ease prolonged outdoor work, or move hard work indoors." | E-A2: "amber ease load: shorten or ease prolonged outdoor work, or move hard work indoors" |
+| Stop page, outdoor or mixed athlete or pitch test, AQI 201-300 | "Air quality today: AQI <n>. No outdoor training today. Use an indoor session or rest." | E-A3: "red stop, no referral: no outdoor training today; use an indoor session or rest" |
+| Stop page, outdoor or mixed athlete or pitch test, AQI 301-500 | "Air quality today: AQI <n>. No outdoor training. Avoid mornings and late evenings most." | E-A4: "red stop, no referral: no outdoor training; avoid mornings and late evenings most" |
+| Session page note, outdoor or mixed athlete, and pitch test page, no reading for today | "No air quality reading for today. You can add today's CPCB AQI on the safety check." | None. The rules are silent on missing or old readings (round6_review #2): no AQI action, only this note. |
+| Pre-session check, the AQI box | "Air quality today (optional)", "CPCB AQI (0-500)", "Date of the reading", "Where the reading is from" | Input for E-A1 to E-A4. |
+| Pre-session check, bad AQI entry | "Air quality: enter a whole number from 0 to 500, its date and its source, or leave all three empty." | Input check. |
+
+AQI 0-100 (E-A1: "green progress: train as planned") shows nothing. E-A6 ("red stop, no referral: keep the AQI rule; a mask does not change the lane"): there is no mask input, so nothing can override a red AQI day; it shows no words. E-A5 is unchanged from step 7 (its heart question is listed above). Step 9 fix 1: the same AQI stop words also show on the cool-down, exercise library, pre-match stretch and session-complete pages, and on the post-session feedback page when no exercise result was saved before the red reading (then nothing is recorded). Results the athlete saved earlier the same day, before the red reading, are recorded with their pain reports; results from another day or another athlete are not (fix 2). On an AQI stop page the step 6a line "Your safety is our priority. Based on your reported symptoms, ..." and the footer line are not shown.

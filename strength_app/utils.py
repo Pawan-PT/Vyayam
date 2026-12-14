@@ -267,6 +267,13 @@ def generate_prescription(patient):
             'stretching': [], 'strength': [], 'cardio': [], 'balance': [],
             'meta': meta,
         }
+    from .environment_safety import AIR_LANE, air_stop
+    air = air_stop(patient)  # step 9: red AQI stops an outdoor athlete's plan
+    if air:
+        return {
+            'stretching': [], 'strength': [], 'cardio': [], 'balance': [],
+            'meta': {'stop_reason': air['text'], 'safety_lane': AIR_LANE},
+        }
     from .exercise_progressions import (
         PROGRESSION_CHAINS, DEFAULT_GATE_TEST_FAMILIES,
         get_dosage_for_level, CAPABILITY_STRING_TO_NUMERIC,

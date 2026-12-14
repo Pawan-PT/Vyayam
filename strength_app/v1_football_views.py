@@ -112,6 +112,12 @@ def football_assessment_execute(request, test_index):
         return redirect('football_assessment_results')
 
     test = FOOTBALL_ASSESSMENT_TESTS[test_index]
+    # Step 9 (E-A3, E-A4): a pitch test is outdoor work for every athlete.
+    from . import environment_safety as env
+    if test['test_id'] in env.PITCH_TEST_IDS:
+        air = env.stop_response(request, patient, pitch=True)
+        if air:
+            return air
     side = request.GET.get('side', '')
     # C6 (2026-07 exam): side renders into inline JS — whitelist for every
     # test, not just the bilateral redirect below.
@@ -152,6 +158,8 @@ def football_assessment_execute(request, test_index):
         'scoring_items': scoring_items,
         'skip_url': skip_url,
         'patient': patient,
+        'air_note': (env.air_note(patient, pitch=True)
+                     if test['test_id'] in env.PITCH_TEST_IDS else ''),
     })
 
 
@@ -199,6 +207,11 @@ def football_save_test_result(request):
     results = dict(request.session['football_test_results'])
     test = FOOTBALL_ASSESSMENT_TESTS[test_index] if test_index < len(FOOTBALL_ASSESSMENT_TESTS) else {}
     key = test.get('test_id', f'test_{test_index}')
+    from . import environment_safety as env  # step 9: no pitch test result on a red AQI day
+    if key in env.PITCH_TEST_IDS:
+        air = env.stop_response(request, patient, pitch=True, as_json=True)
+        if air:
+            return air
 
     # Tests 7 & 8 (bench/leg press): weight×reps manual entry. Epley e1RM is
     # computed HERE (server-side, authoritative) — the client preview is

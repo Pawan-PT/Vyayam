@@ -20,6 +20,7 @@
   <div class="bg-surface-container-lowest rounded-xl px-5 py-5 shadow-[0_4px_20px_rgba(26,28,28,0.06)]">
     <h4 class="font-extrabold text-lg text-on-surface mb-1">{{ test.name }}</h4>
     <p class="text-sm text-on-secondary-container mb-3">{{ test.measure }}</p>
+    {% if air_note %}<p class="text-sm text-on-surface bg-surface-container-high rounded-lg px-3 py-2 mb-3" data-air-note>{{ air_note }}</p>{% endif %}
 
     {% if side %}
     <div class="flex items-center gap-2 bg-primary/8 border border-primary/20 rounded-lg px-3 py-2 mb-3">
