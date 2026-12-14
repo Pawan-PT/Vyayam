@@ -379,10 +379,18 @@ def football_assessment_results(request):
         fp.ybalance_score = int(yb_data['score'])
 
     # Compute derived fields
+    # Step 11 fix 1 (A s4_07): the raw scores above are saved as is. For a
+    # held outdoor athlete the level and plyometric tier may not rise above
+    # their stored values (a default counts as stored); a lower one applies.
+    _old_level, _old_tier = fp.football_level or 1, fp.plyometric_cleared or 'none'
     fp.compute_level()
     fp.compute_lsi()
     fp.compute_fv_tendency()
     fp.check_plyometric_gate()
+    from .environment_safety import gate_holds, lower_tier
+    if gate_holds(patient):
+        fp.football_level = min(fp.football_level, _old_level)
+        fp.plyometric_cleared = lower_tier(_old_tier, fp.plyometric_cleared)
     fp.season_phase = request.session.pop('football_season_phase', 'in_season')
     fp.save()
 

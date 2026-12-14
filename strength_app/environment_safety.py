@@ -391,6 +391,49 @@ def step_matches(step, row):
     return False
 
 
+def gate_holds(patient):
+    """Step 11 fix 1: True while A s4_07 holds for this athlete (outdoor
+    scope). Every stored level, tier, phase or score the plan engine reads
+    may then not rise above its value from before the request; a lower
+    value still applies. A first placement (no value stored before) is
+    placement, not a rise (conductor ruling)."""
+    return bool(heat_gate(patient))
+
+
+PLYO_ORDER = ('none', 'low_load', 'moderate_load', 'high_load')
+
+
+def lower_tier(old, new):
+    """The lower of two plyometric tiers (unknown counts as none)."""
+    rank = {t: i for i, t in enumerate(PLYO_ORDER)}
+    low = rank['none']
+    return old if rank.get(new, low) > rank.get(old, low) else new
+
+
+def prior_capability(patient, family_id, before_pk=None):
+    """The stored placement for one family before this request: the live
+    PatientFamilyCapability, else (a row deleted and re-created) the newest
+    earlier gate test result for that family. None = first placement."""
+    from .models import GateTestResult, PatientFamilyCapability
+    pfc = PatientFamilyCapability.objects.filter(patient=patient, family_id=family_id).first()
+    if pfc is not None:
+        return {'level_index': pfc.current_level_index, 'exercise_id': pfc.current_exercise_id,
+                'exercise_name': pfc.current_exercise_name,
+                'capability_numeric': pfc.capability_numeric, 'capability_string': pfc.capability_string,
+                'sets': pfc.prescribed_sets, 'reps': pfc.prescribed_reps,
+                'hold': pfc.prescribed_hold_duration, 'ready': bool(pfc.ready_to_advance)}
+    rows = GateTestResult.objects.filter(patient=patient, exercise_family=family_id)
+    if before_pk is not None:
+        rows = rows.filter(pk__lt=before_pk)
+    row = rows.order_by('-pk').first()
+    if row is None:
+        return None
+    return {'level_index': row.level_index, 'exercise_id': row.prescribed_exercise_id,
+            'exercise_name': row.prescribed_exercise_name,
+            'capability_numeric': row.capability_numeric, 'capability_string': row.capability_level,
+            'sets': row.starting_sets, 'reps': row.starting_reps, 'hold': None, 'ready': False}
+
+
 def gate_note(patient):
     reason = heat_gate(patient)
     return GATE_TEXT[reason] if reason else ''
