@@ -430,7 +430,7 @@ WRITERS = {
     ('strength_app/rtp/return_lane.py', 'evaluate'): 'app: sends results only; no stage or lane',
     ('strength_app/rtp/return_lane.py', 'request_criteria'): 'app: asks for criteria only',
     ('strength_app/rtp/models.py', 'save'): 'model guards: hold stays while a record is open',
-    ('strength_app/v1_onboarding_views.py', 'onboarding_red_flags'): 'athlete lane input: keys kept while held or on a plan (tested)',
+    ('strength_app/v1_onboarding_views.py', 'onboarding_red_flags'): 'athlete lane input: therapist-lane keys always kept (tested)',
     ('strength_app/v1_coach_views.py', 'coach_add_athlete'): 'creates a new athlete (therapist_managed False)',
     ('therapist_app/views.py', 'save_onboarding'): 'therapist marks the athlete therapist-managed (tighten)',
     ('therapist_app/views.py', 'simulate_accept_invite'): 'new linked athlete created therapist-managed (tighten)',
