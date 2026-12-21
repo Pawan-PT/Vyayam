@@ -128,3 +128,20 @@ voices, range cue, camera position) and
 | Supine Hip Abduction | Setup lines 1-2 now "Lie on your back, hands on your chest." and "Bend the other knee, foot flat. Working leg straight, toes up." Camera: "Place camera on the floor beyond your feet, looking up your body. Both legs and hips visible." | Match the demo start position |
 | Camera position card | Labels "Side view" · "Front view" · "Camera at your feet", then the coach's camera sentence above | New card before Start Camera |
 | QA-page text | `prone_hip_extension_rx`, `pelvic_rotation_rx` (new entries); `knee_to_chest_rx` (hands around the knee; "hold for the time your therapist set"); `supine_hip_abduction_rx` (start position) | Written from the demos |
+
+## Lower back test-round lines (2026-12, branch feat/lbp-camera — review before merge)
+
+From Pawan's first device test. Spoken unless marked. Source:
+`strength_app/static/strength_app/js/coach_dark.js` (createSides lines,
+tempo words, knee check) and the SideCoach block in
+`strength_app/templates/strength_app/v1_exercise_execute.html`.
+
+| Where | Lines | What is new |
+|---|---|---|
+| Both sides, legs (SLR, supine abduction, prone hip extension) | "Right leg first." / "Left leg first." · "Now your left leg." · "Left leg." (start of the next movement) · "That was your right leg. Use your left leg now." | Side named first; the other side straight after; a rep counts only when both sides are done |
+| Knee to chest | "Right knee first. Draw it in and hold." · "Now your left knee." · "Draw your knee back in." · "Come on — knee to your chest. You can do it." · "Back in for a few more seconds." · "Good effort — 36 seconds." · "Great hold." · "That is 2." · "That was your right knee. Use your left knee now." | Encouragement while the knee is out; a side ends at the hold time or after 10 s out |
+| Side-lying abduction | "Left leg on top first." · "Left side done. Roll over — right leg on top." · "Right leg on top." · "Roll onto your other side — right leg on top." · side-one counts spoken as numbers | All reps on one side, then roll over (rolling every rep is not how it is done) |
+| Pelvic rotation | "Knees to the left first, then to the right." · "Left. Now to the right." · "Right — one." · "To the left." · "Alternate sides — go to the right now." | Left/right said while counting |
+| Pelvic rotation knee check | "Keep your knees bent" (primary cue, amber) | New; also speaks during the first-set calibration reps |
+| Tempo words | "Lift." (SLR, side-lying, prone lift) · "Slide out." / "Slide back in." (supine abduction) · "Back to the middle." (pelvic return) | Replace the squat words "Push up." / silence |
+| Demo | "One more time. Watch the movement." (knee to chest: the clip plays twice) | Existing line, new place |

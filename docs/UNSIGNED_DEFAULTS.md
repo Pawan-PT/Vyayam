@@ -267,3 +267,19 @@ height shifts them. None is signed off; the phone filming pass decides.
 | PRONE_HIP_EXT_RX | lifted leg elevation deg x3.5, cap 18° | 5 → 50 | flat 1-3°, lifted 12-20° |
 | PELVIC_ROT_RX | higher knee above hip / body length x180 | 80 → 30 | knees up 74-88, lowered 20-47 |
 | SUPINE_ABD_RX | ankle spread % of hip width | 110 → 200 (unchanged) | not measured — demo is a side view |
+
+## Lower back test-round numbers (2026-12, branch feat/lbp-camera)
+
+Not signed off. Measured on Pawan's clips (MediaPipe Python on the 4:3
+letterboxed frames, and the real camera page in headless Chrome); the
+phone pass decides.
+
+| Setting | Value | Why |
+|---|---|---|
+| Knee to chest: a side ends after the knee is out for | 10 s | Pawan's ask ("about 10 seconds") |
+| Knee to chest: hold target when the therapist set none | 30 s | Placeholder; the protocol sets 10 s |
+| Hold on *_rx coaches | the therapist's hold, else the tempo's hold, exactly (no 2 s floor) | A 1 s hold sat about 3 s; now 1.2-1.5 s at the top in the walks |
+| Side vote | at least 3 readings, 70 % majority; unknown = accepted | A missed reading never fails a rep |
+| Pelvic side | knee-minus-hip depth beyond 0.03, knees lowered (height < 55) | Demo rolls read -0.08..-0.09 (toward camera) and +0.10..+0.13 (away) |
+| Pelvic knee check | better-seen leg: 3D knee >= 135° and 2D >= 145°, 6 of the last 8 frames, 400 ms | 0 % on his bent knees (filmed and mirrored); 86-96 % on his straight SLR leg |
+| First side | SLR right · knee to chest right · supine abduction right · prone hip extension left · side-lying left leg on top · pelvic left | The side each demo shows; pelvic from Pawan's "go left first, then right" |

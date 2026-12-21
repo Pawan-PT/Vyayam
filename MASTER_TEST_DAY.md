@@ -775,3 +775,19 @@ Real phone over HTTPS (camera needs it), seeded demo, the lower back protocol pu
 6. Adductor Squeeze: no camera. The guided page shows the clip and a count-along pacer: "squeeze 5s, relax 3s" (5 s = the hold the therapist set).
 7. Change Straight Leg Raise's hold to 8 in the builder and publish. On the phone the set card says "hold 8s each" and the ghost holds 8 s before "Lower slowly".
 8. Any coach that fails a check: note it; it goes back to dark (`v2_ghost_supported: False`) before merge.
+
+## Part X — Lower back fixes from Pawan's first device test (branch feat/lbp-camera)
+
+Same setup as Part W. In the builder set, for this walk: Straight Leg Raise 1 x 2 hold 5; Knee to Chest 2 x 1 hold 60, rest 15; Side-lying Hip Abduction 1 x 2 hold 1; Pelvic Rotation 1 x 3; Prone Hip Extension 1 x 2 hold 1. Publish.
+
+1. Straight Leg Raise: you hear "Right leg first." While the right leg goes up, the tempo chip shows "Up 2, 1" (it used to show a blank "Pause"). Hold, lower. You hear "Now your left leg." The counter stays at 0 until the left leg is done, then shows 1. Lift the right leg twice in a row: you hear "That was your right leg. Use your left leg now." and nothing counts.
+2. Supine Hip Abduction: Show demo. The clip now carries the title "Supine abduction" and plays. From the side the slide barely shows — the real fix is a clip filmed from your feet.
+3. Adductor Squeeze: the clip starts playing by itself (muted, looping) as soon as the page opens. It shows the ball going between the knees, the title, then the squeeze.
+4. Glute Bridge: unchanged — 2 reps count as before.
+5. Knee to Chest: Show demo. The clip plays through twice ("One more time. Watch the movement."). You hear "Right knee first. Draw it in and hold." Hold the right knee about 20 s, then let it go and keep it out: within 2-8 s you hear encouragement; at 10 s "Good effort — 20 seconds. Now your left knee." Hold the left knee 60 s: "Great hold. Set complete! Well done." The set ticks done by itself, the rest timer runs, and the next hold waits until "Rest over".
+6. Knee to Chest, wrong knee: at "Now your left knee", draw the right knee in instead. You hear "That was your right knee. Use your left knee now." and the timer does not start.
+7. Side-lying Hip Abduction, hold 1: at the top the chip shows "Hold 1" and "Lower slowly" comes after about 1 s (it was about 3 s). You hear "Left leg on top first." After 2 reps: "Left side done. Roll over — right leg on top." The badge reads "Left 2/2 · Right 0/2". The rep counter rises only on the right side.
+8. Pelvic Rotation: "Knees to the left first, then to the right." After the left roll: "Left. Now to the right." After the right roll: "Right — one." Roll to the same side twice: "Alternate sides — go to the right now." and nothing counts.
+9. Pelvic Rotation, knee straightened: in the middle of a set slide one foot out until that knee is straight (the leg nearer the phone). Within about a second the shin lights amber and you hear "Keep your knees bent" — also in the very first reps of set 1. Bend it back: the amber goes.
+10. Prone Hip Extension, hold 1: "Left leg first." The hold is about 1 s. "Now your right leg." A rep counts only after both legs.
+11. Write every miss in `docs/EXERCISE_TEST_CHECKLIST.md`, with the exercise, the step and what you heard or saw.

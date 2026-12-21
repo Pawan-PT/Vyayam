@@ -70,6 +70,15 @@ Targets were measured on Pawan's filmed demos run through the real camera page
 supine_hip_abduction_rx was never checked on film. adductor squeeze = PERMANENTLY
 guided (isometric). Coach angles are image-space (normalised x/y, no aspect fix):
 they shift with frame shape and camera height.
+**Sides layer (2026-12, Pawan's device test, at his request):** an *_rx def may
+declare `sides` + `sideOf(lm)`; rules are pure in coach_dark.js `createSides`
+(node-tested), glue is `SideCoach` in the template. REP_DONE counts a rep only
+when both sides are done (alternate pair, or side-lying block); the knee to chest
+hold runs per side (prescribed time, or 10 s out ends the side) and the finished
+set completes itself. Exercises without `sides` keep `ghostState.sides = null`
+and the machine runs as before. *_rx holds are exact (`exactDuration`, no 2 s
+ghost floor). Phase `tempoKind`/`tempoWord` override the tempo guide's name
+guess. Proof walks: `worktrees/audit/lbp/fix2/` (side_walk.mjs, run_fix2.sh).
 **Flip procedure (per exercise, ONLY after its filming-protocol pass + the
 matching MASTER_TEST_DAY Part H-2026-07 walk):** set `"v2_ghost_supported": True`
 on the catalog entry — one line; the key is already wired. Cue strings are in
