@@ -7,6 +7,7 @@ shows each exercise with its filmed demo and its hold.
 """
 
 import json
+import re
 from io import StringIO
 from pathlib import Path
 
@@ -175,6 +176,11 @@ class TestPatientWalksTheProtocol(_SeededTherapistMixin, TestCase):
                 # visible text above the demo clip until 2026-12.
                 self.assertNotIn('{#', html)
                 self.assertIn(f"videos/{entry['v2_exercise_key']}.mp4", html)
+                # 2026-12 (Pawan's device test): the demo starts by itself
+                # (muted autoplay, looping) — it no longer waits for a tap.
+                tag = re.search(r'<video id="guidedDemoVideo"[^>]*>', html).group(0)
+                for attr in ('autoplay', 'muted', 'playsinline', 'loop'):
+                    self.assertIn(attr, tag)
                 self.assertIn(how_to, html)
                 self.assertIn('Hold each rep', html)
                 self.assertIn(f"<strong>{x['hold_seconds']}s</strong>", html)

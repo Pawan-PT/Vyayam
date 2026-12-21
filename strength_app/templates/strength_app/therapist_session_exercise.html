@@ -25,8 +25,11 @@
          a belt-and-braces fallback (stale scan cache) that swaps to the
          same placeholder instead of a broken player. (Django's hash-brace
          comment is single-line only; a multi-line one renders as page
-         text.){% endcomment %}
-      <video controls muted playsinline preload="metadata" loop
+         text.)
+         2026-12 (Pawan's device test): the demo plays first, by itself —
+         muted autoplay (allowed on phones with playsinline), looping; the
+         controls stay for pause and sound.{% endcomment %}
+      <video id="guidedDemoVideo" controls muted playsinline autoplay preload="auto" loop
              style="position:absolute; inset:0; width:100%; height:100%; object-fit:contain;"
              onerror="this.style.display='none'; document.getElementById('video-demo-fallback').style.display='flex';">
         <source src="{% static 'strength_app/videos/' %}{{ enriched.v2_exercise_key }}.mp4" type="video/mp4"
