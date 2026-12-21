@@ -328,6 +328,8 @@
           <div id="partialCount" style="display:none;font-size:.75rem;color:#f59e0b;font-weight:700;margin-top:2px;"></div>
         </div>
         <div id="holdTimerDisplay" style="font-size:1.8rem;font-weight:800;color:#38ef7d;text-align:center;display:none;">0s</div>
+        {% comment %}2026-12 sides layer: which side is due (filled by SideCoach, textContent only).{% endcomment %}
+        <div id="sideBadge" style="display:none;font-size:.8rem;font-weight:800;letter-spacing:.03em;color:#38bdf8;text-align:center;margin-top:4px;"></div>
 
         <!-- Assessment mode: countdown + auto-score -->
         <div id="assessmentOverlay" style="display:none;text-align:center;">
@@ -2903,6 +2905,7 @@ async function startCamera() {
     _visualTimer: null,
     _lastPhaseIdx: -1,
     _partIdx: -1,          // 0..3 index into TEMPO_PARTS for the live phase
+    _secs: 0,              // seconds the live phase is counted down from
     _phaseStartedAt: 0,
     _holdFollowT: null,
     PHASES: [
@@ -2957,6 +2960,10 @@ async function startCamera() {
     _kindOf: function(idx) {
       var phases = (window.ghostState && ghostState.exerciseDef &&
                     ghostState.exerciseDef.phases) || [];
+      // 2026-12: a coach phase may name its kind (SLR 'raise' matched no
+      // bucket below and ran as a silent "Pause").
+      var tk = phases[idx] && phases[idx].tempoKind;
+      if (tk === 'ecc' || tk === 'hold' || tk === 'con' || tk === 'pause') return tk;
       var name = String((phases[idx] && phases[idx].name) || '').toLowerCase();
       if (/hold|pause|bottom/.test(name)) return 'hold';
       if (/down|lower|descend|drop|sink|bend|ecc/.test(name)) return 'ecc';
@@ -2970,11 +2977,18 @@ async function startCamera() {
       var PART = { ecc: 0, hold: 1, con: 2, pause: 3 };
       this._partIdx = PART[kind];
       this._phaseStartedAt = Date.now();
+      var phDef = window.ghostState && ghostState.exerciseDef && ghostState.exerciseDef.phases[idx];
       var secs = TEMPO_PARTS[this._partIdx];
+      // 2026-12: an exact-length hold (the therapist's hold on *_rx
+      // coaches) counts down its own length, not the tempo string's.
+      if (kind === 'hold' && phDef && phDef.exactDuration) {
+        secs = Math.max(1, Math.round(phDef.duration / 1000));
+      }
+      this._secs = secs;
       this._paint(secs);
       if (secs <= 0) return;  // unprescribed phase — silent (incl. 0s pause)
       // R4h arbitration still owns the channel: tempo yields to live cues.
-      var word = VyayamVoice.tempoPhaseWord(kind, secs);
+      var word = (phDef && phDef.tempoWord) || VyayamVoice.tempoPhaseWord(kind, secs);
       if (word && Coach.tempoAllowed(Date.now())) {
         VoiceCoach.speak(word, { tier: 'flow' });
       }
@@ -3008,7 +3022,7 @@ async function startCamera() {
       var num = document.getElementById('tempoCountNum');
       if (!num) return;
       var p = this.PHASES[this._partIdx];
-      var secs = this._partIdx >= 0 ? TEMPO_PARTS[this._partIdx] : 0;
+      var secs = this._partIdx >= 0 ? this._secs : 0;
       if (secs <= 0) { num.textContent = ''; return; }
       var left = Math.max(0, Math.ceil(secs - (Date.now() - this._phaseStartedAt) / 1000));
       num.textContent = left > 0 ? left : '';
@@ -3098,7 +3112,9 @@ async function startCamera() {
       var ms = Math.max(0, now - this._phaseEnteredAt);
       if (ms < 50) return;  // frame jitter, not a real dwell
       this._cur.phasesRaw.push({ name: phase.name, ms: ms });
-      var bucket = this._phaseBucket(phase.name);
+      // 2026-12: an explicit coach tempoKind wins over the name guess.
+      var bucket = (phase.tempoKind === 'ecc' || phase.tempoKind === 'hold' || phase.tempoKind === 'con')
+        ? phase.tempoKind : this._phaseBucket(phase.name);
       if (bucket) this._cur.phaseMs[bucket] = (this._cur.phaseMs[bucket] || 0) + ms;
     },
     _closeRep: function(now, partial) {
@@ -3710,6 +3726,173 @@ async function startCamera() {
     setupCueTime: 0,
     restMode: false,
     restModeUntil: 0,
+    sides: null,
+  };
+
+  // ══ 2026-12 SIDE COACH — the sides layer's glue (Pawan's device test) ═══
+  // Only *_rx coaches that declare `sides` reach any of this: for every
+  // other exercise ghostState.sides stays null and the machine runs exactly
+  // as before. The counting rules (pair / block / wrong side) are pure in
+  // coach_dark.js createSides (node-tested); this feeds it one side reading
+  // per frame, speaks its lines, runs the per-side hold and paints the
+  // side badge. It never touches landmarks, angles or MediaPipe.
+  var SideCoach = {
+    lastSide: null,      // newest per-frame side reading
+    _lost: 0,            // hold: seconds in a row out of the position
+    _holds: [],          // hold: seconds held, per side-hold, this set
+    _announced: false,
+    _wrongSaidAt: 0,
+    _autoT: null,
+    MOTIVATE: {
+      2: 'Draw your knee back in.',
+      5: 'Come on — knee to your chest. You can do it.',
+      8: 'Back in for a few more seconds.',
+    },
+    reset: function() {
+      this.lastSide = null;
+      this._lost = 0;
+      this._holds = [];
+      this._announced = false;
+      if (this._autoT) { clearTimeout(this._autoT); this._autoT = null; }
+      this.paint();
+    },
+    holdTarget: function() {
+      var spec = ghostState.exerciseDef && ghostState.exerciseDef.sides;
+      return HOLD_SECONDS > 0 ? HOLD_SECONDS : ((spec && spec.defaultHoldSecs) || 30);
+    },
+    releaseSecs: function() {
+      var spec = ghostState.exerciseDef && ghostState.exerciseDef.sides;
+      return (spec && spec.releaseEndSecs) || 10;
+    },
+    // Pose loop, every frame: read the side; vote while a movement runs.
+    frame: function(lm) {
+      var s = ghostState.sides;
+      if (!s || !lm) return;
+      var side = null;
+      try { side = ghostState.exerciseDef.sideOf(lm); } catch (e) { side = null; }
+      this.lastSide = side;
+      var m = ghostState.mode;
+      var moving = ghostState.isHoldExercise ? m === 'GUIDING'
+        : ((m === 'GHOST_LEADS' || m === 'USER_FOLLOWS') && ghostState.currentPhaseIndex >= 1);
+      if (moving) s.vote(side);
+    },
+    // Hold, in WAITING: say which side first, once per set.
+    announceOnce: function() {
+      if (this._announced || !ghostState.sides) return;
+      this._announced = true;
+      VoiceCoach.speak(ghostState.sides.startLine() + ' Draw it in and hold.', { tier: 'cue' });
+      this.paint();
+    },
+    // Hold: may this hold start? The drawn-in side must be the expected one.
+    holdSideOk: function() {
+      var s = ghostState.sides;
+      if (!s || !this.lastSide || this.lastSide === s.expected) return true;
+      var now = Date.now();
+      if (now - this._wrongSaidAt > 5000) {
+        this._wrongSaidAt = now;
+        VoiceCoach.speak(s.wrongLine(this.lastSide, s.expected), { tier: 'cue' });
+      }
+      return false;
+    },
+    // Rep exercises, at REP_DONE: one side's movement is over.
+    moveDone: function() {
+      var s = ghostState.sides;
+      var v = s.moveDone();
+      if (s.mode === 'block' && v.accept && !v.pairDone && !v.switched) {
+        VoiceCoach.speak(String(s.done[s.first]), false);   // side-one rep count
+      }
+      this.paint();
+      return v;
+    },
+    // Hold exercises: the 1 Hz GUIDING tick (replaces the plain hold tick).
+    holdTick: function() {
+      var s = ghostState.sides;
+      var el = document.getElementById('holdTimerDisplay');
+      var held = ghostState._lastMatchScore >= 40 &&
+                 (!this.lastSide || this.lastSide === s.expected);
+      if (held) {
+        this._lost = 0;
+        ghostState.holdSeconds++;
+        VoiceCoach.announceHold(ghostState.holdSeconds);
+        if (el) el.textContent = ghostState.holdSeconds + 's / ' + this.holdTarget() + 's';
+        if (ghostState.holdSeconds >= this.holdTarget()) this.endHold('target');
+        return;
+      }
+      this._lost++;
+      if (el) el.textContent = ghostState.holdSeconds + 's \u23F8';
+      if (this.MOTIVATE[this._lost]) VoiceCoach.speak(this.MOTIVATE[this._lost], { tier: 'cue' });
+      if (this._lost >= this.releaseSecs()) this.endHold('released');
+    },
+    // One side's hold is over: at the target, or released for releaseSecs.
+    endHold: function(reason) {
+      var s = ghostState.sides;
+      if (ghostState.holdInterval) { clearInterval(ghostState.holdInterval); ghostState.holdInterval = null; }
+      var secs = ghostState.holdSeconds;
+      this._holds.push(secs);
+      ghostState.holdSeconds = 0;
+      ghostState.matchFrames = 0;
+      this._lost = 0;
+      this._wrongSaidAt = Date.now();   // grace: the old knee is still coming out
+      // The tick already counted only seconds on the expected side, and
+      // holdSideOk gated the start: a hold is never rejected afterwards.
+      s.clearVotes();
+      var v = s.moveDone();
+      var lead = reason === 'target' ? 'Great hold.' : 'Good effort — ' + secs + ' seconds.';
+      var el = document.getElementById('holdTimerDisplay');
+      if (el) el.textContent = '0s / ' + this.holdTarget() + 's';
+      if (v.accept && v.pairDone) {
+        ghostState.repCount++;
+        if (typeof onRepCounted === 'function') onRepCounted(ghostState.repCount, true);
+        if (ghostState.repCount >= ghostState.targetReps) {
+          ghostState.mode = 'SET_DONE';
+          VoiceCoach.speak(lead + ' Set complete! Well done.', true);
+          this.autoComplete();
+        } else {
+          ghostState.mode = 'WAITING';
+          VoiceCoach.speak(lead + ' That is ' + ghostState.repCount + '. ' +
+                           s.againLine() + ' Draw it in and hold.', true);
+        }
+      } else {
+        ghostState.mode = 'WAITING';
+        VoiceCoach.speak(lead + ' ' + (v.line || '') + ' Draw it in and hold.', true);
+      }
+      this._announced = true;
+      this.paint();
+    },
+    // What the set log records as its hold: the mean side-hold.
+    setHoldSeconds: function() {
+      var all = this._holds.slice();
+      if (ghostState.holdSeconds > 0) all.push(ghostState.holdSeconds);
+      if (!all.length) return 0;
+      var sum = 0;
+      for (var i = 0; i < all.length; i++) sum += all[i];
+      return Math.round(sum / all.length);
+    },
+    // Floor holds: the patient cannot reach the screen — the finished set
+    // moves on by itself (rest, then the next set), as a Done tap would.
+    autoComplete: function() {
+      var setNum = completedSets + 1;
+      var self = this;
+      if (this._autoT) clearTimeout(this._autoT);
+      this._autoT = setTimeout(function() {
+        self._autoT = null;
+        var btn = document.getElementById('doneBtn' + setNum);
+        if (ghostState.mode === 'SET_DONE' && btn && !btn.disabled &&
+            setNum === completedSets + 1) {
+          completeSet(setNum);
+        }
+      }, 3000);
+    },
+    paint: function() {
+      var el = document.getElementById('sideBadge');
+      if (!el) return;
+      var s = ghostState.sides;
+      if (!s) { el.style.display = 'none'; return; }
+      var t = s.label();
+      if (ghostState.isHoldExercise) t += ' · hold ' + this.holdTarget() + 's';
+      el.textContent = t;
+      el.style.display = 'block';
+    },
   };
 
   function initGhostAnimator() {
@@ -3751,14 +3934,25 @@ async function startCamera() {
     // at the top ('hold'/'top' phase). Data only — the phase machine already
     // times each ghost phase from phase.duration. Rep exercises only; a
     // single-phase hold exercise keeps its own hold timer.
-    if (HOLD_SECONDS > 0 && ghostState.exerciseDef.phases.length > 1) {
+    // 2026-12 (Pawan's device test): on the *_rx coaches the hold is the
+    // prescribed length EXACTLY — the therapist's hold, else the tempo's
+    // hold — without the 2 s ghost floor (a 1 s hold sat ~3 s).
+    var _rxCoach = !!(window.VyayamDark && VyayamDark.PHASES[typeName]);
+    var _rxHoldS = HOLD_SECONDS > 0 ? HOLD_SECONDS : (TEMPO_PARTS[1] || 0);
+    if (ghostState.exerciseDef.phases.length > 1 &&
+        (HOLD_SECONDS > 0 || (_rxCoach && _rxHoldS > 0))) {
       var heldDef = {};
       for (var _hk in ghostState.exerciseDef) { heldDef[_hk] = ghostState.exerciseDef[_hk]; }
       heldDef.phases = ghostState.exerciseDef.phases.map(function(p) {
         if (p.name !== 'hold' && p.name !== 'top') return p;
         var q = {};
         for (var _pk in p) { q[_pk] = p[_pk]; }
-        q.duration = Math.max(p.duration || 0, HOLD_SECONDS * 1000);
+        if (_rxCoach) {
+          q.duration = _rxHoldS * 1000;
+          q.exactDuration = true;
+        } else {
+          q.duration = Math.max(p.duration || 0, HOLD_SECONDS * 1000);
+        }
         return q;
       });
       ghostState.exerciseDef = heldDef;
@@ -3766,6 +3960,14 @@ async function startCamera() {
 
     var repsEl = document.querySelector('.reps-input');
     ghostState.targetReps = repsEl ? (parseInt(repsEl.placeholder) || 10) : 10;
+
+    // 2026-12 sides layer (coach_dark.js createSides): unilateral *_rx
+    // coaches count a rep only when both sides are done.
+    ghostState.sides = (ghostState.exerciseDef.sides && ghostState.exerciseDef.sideOf &&
+                        window.VyayamDark && VyayamDark.createSides)
+      ? VyayamDark.createSides(ghostState.exerciseDef.sides) : null;
+    if (ghostState.sides) ghostState.sides.reset(ghostState.targetReps);
+    SideCoach.reset();
   }
 
   function getGhostCurrentTarget() {
@@ -3826,6 +4028,27 @@ async function startCamera() {
       }
 
       case 'DEMO': {
+        // 2026-12: held *_rx coach with a filmed clip — the demo lasts two
+        // full plays of the clip (videoModeDemoPlay counts them), 60 s cap.
+        if (window.VIDEO_MODE && ghostState.isHoldExercise && window.VyayamDark &&
+            VyayamDark.PHASES[ghostState.exerciseType]) {
+          var _plays = window._demoClipPlays || 0;
+          if (_plays === 1 && !ghostState._demoOnceMore) {
+            ghostState._demoOnceMore = true;
+            VoiceCoach.speak('One more time. Watch the movement.', true);
+          }
+          if (_plays >= 2 || Date.now() - (window._demoStartedAt || 0) > 60000) {
+            ghostState._demoOnceMore = false;
+            ghostState.mode = 'WAITING';
+            ghostState.currentPhaseIndex = 0;
+            ghostState.phaseStartTime = Date.now();
+            ghostState.matchFrames = 0;
+            VoiceCoach.speak('Now you try. Step into me.', true);
+            if (typeof window.videoModeDemoPause === 'function') window.videoModeDemoPause();
+            Briefing.maybeStart();
+          }
+          break;
+        }
         var elapsed = Date.now() - ghostState.phaseStartTime;
         var phase = phases[ghostState.currentPhaseIndex];
         var phaseDur = Math.max(phase.duration || 0, 1500);  // minimum 1.5s per phase during demo
@@ -3858,6 +4081,8 @@ async function startCamera() {
         // R6-P2: rep machine gated while the briefing plays (20s hard cap
         // inside Briefing.active() — a TTS wedge can never lock the session).
         if (Briefing.active()) break;
+        // 2026-12 sides layer: a held exercise names its first side here.
+        if (ghostState.sides && ghostState.isHoldExercise) SideCoach.announceOnce();
         // Stance check — WARN but don't block (soft gate)
         var stanceResult = checkStanceWidth(lm, ghostState.exerciseDef.stanceCheck || null);
         if (!stanceResult.ok) {
@@ -3887,6 +4112,11 @@ async function startCamera() {
               }
             }
             if (ghostState.isHoldExercise) {
+              // 2026-12 sides layer: the drawn-in side must be the one due.
+              if (ghostState.sides && !SideCoach.holdSideOk()) {
+                ghostState.matchFrames = 0;
+                break;
+              }
               ghostState.mode = 'SETTLE';
               ghostState.settleStartTime = Date.now();
               VoiceCoach.speak('Good... hold it right there...', true);
@@ -3897,7 +4127,18 @@ async function startCamera() {
               ghostState.currentPhaseIndex = phases.length > 1 ? 1 : 0;
               ghostState.phaseStartTime = Date.now();
               ghostState.ghostAnimProgress = 0;
-              VoiceCoach.speak(phases.length > 1 ? phases[1].voice : phases[0].voice, true);
+              var _startVoice = phases.length > 1 ? phases[1].voice : phases[0].voice;
+              // 2026-12 sides layer: say which side comes first (set start)
+              // or which side is due now.
+              if (ghostState.sides) {
+                var _s = ghostState.sides;
+                _s.clearVotes();
+                var _atStart = ghostState.repCount === 0 && _s.half === 0 &&
+                               _s.done.left + _s.done.right === 0;
+                _startVoice = (_atStart ? _s.startLine() : _s.dueLine()) + ' ' + _startVoice;
+                SideCoach.paint();
+              }
+              VoiceCoach.speak(_startVoice, true);
               // Phase E: rep work starts — run the therapist-tempo guide
               // (no-op when the exercise has no real tempo).
               TempoCoach.start();
@@ -3924,6 +4165,9 @@ async function startCamera() {
             // _lastMatchScore stays at its last good value while this 1 Hz
             // interval keeps ticking — inflated holds. No frames, no count.
             if (document.hidden) return;
+            // 2026-12 sides layer: per-side hold with a target, a release
+            // timeout, spoken encouragement and the switch to the other side.
+            if (ghostState.mode === 'GUIDING' && ghostState.sides) { SideCoach.holdTick(); return; }
             if (ghostState.mode === 'GUIDING') {
               // Only count if user is actually holding the position
               if (ghostState._lastMatchScore >= 40) {
@@ -3952,6 +4196,8 @@ async function startCamera() {
         var elapsed = Date.now() - ghostState.phaseStartTime;
         var phase = phases[ghostState.currentPhaseIndex];
         var phaseDur = Math.max(phase.duration || 0, 2000);  // minimum 2 seconds per phase when guiding
+        // 2026-12: a prescribed exact hold (*_rx coaches) keeps its length.
+        if (phase.exactDuration) phaseDur = Math.max(phase.duration || 0, 300);
         var rawP = Math.min(1, elapsed / phaseDur);
         ghostState.ghostAnimProgress = rawP < 0.5
           ? 4 * rawP * rawP * rawP
@@ -4301,6 +4547,11 @@ async function startCamera() {
         // PARTIAL — it gets its own visible counter and a gentle cue, and
         // does NOT count toward the prescribed reps (was the "partial reps
         // counting" High finding: stall → REP_DONE → repCount++).
+        // 2026-12 sides layer: with ghostState.sides a finished movement is
+        // ONE side. It counts only when it completes the pair (or a block
+        // rep on the second side); a wrong-side movement never counts.
+        var _sideV = (ghostState.sides && !ghostState.lastRepPartial) ? SideCoach.moveDone() : null;
+        var _sayPair = !!(_sideV && _sideV.pairDone && ghostState.sides.unit === 'direction');
         if (ghostState.lastRepPartial) {
           var partialEl = document.getElementById('partialCount');
           if (partialEl) {
@@ -4308,12 +4559,17 @@ async function startCamera() {
             partialEl.textContent = '+' + ghostState.partialRomReps +
               ' partial — almost! A little deeper to count';
           }
-        } else {
+          // The same side is due again; its retry starts a fresh vote.
+          if (ghostState.sides) ghostState.sides.clearVotes();
+        } else if (!_sideV || _sideV.pairDone) {
           ghostState.repCount++;
-          if (typeof onRepCounted === 'function') onRepCounted(ghostState.repCount);
+          // Alternating movements say the side with the count instead.
+          if (typeof onRepCounted === 'function') onRepCounted(ghostState.repCount, _sayPair);
+          if (_sayPair) VoiceCoach.speak(ghostState.sides.pairLine(_sideV.side, ghostState.repCount), true);
         }
         var repEl = document.getElementById('repCountDisplay');
         if (repEl) repEl.textContent = ghostState.repCount + ' / ' + ghostState.targetReps;
+        if (ghostState.sides) SideCoach.paint();
         if (ghostState.repCount >= ghostState.targetReps) {
           ghostState.mode = 'SET_DONE';
           VoiceCoach.speak('Set complete! Well done.', true);
@@ -4330,7 +4586,20 @@ async function startCamera() {
           ghostState.restModeUntil = Date.now() + 3000;
           ghostState.stallStartTime = null;
           ghostState.stallBaseScore = null;
-          VoiceCoach.speak('Again. ' + (phases.length > 1 ? phases[1].voice : phases[0].voice), false);
+          var _nextVoice = phases.length > 1 ? phases[1].voice : phases[0].voice;
+          if (_sideV && (ghostState.sides.mode === 'alternate' || !_sideV.accept || _sideV.switched)) {
+            // 2026-12 sides layer: a side change (or a wrong-side movement)
+            // goes back through the start position, and the next movement
+            // is not judged for 4 s — switching legs or rolling over must
+            // never be read as a rep. WAITING names the side that is due.
+            ghostState.mode = 'WAITING';
+            ghostState.currentPhaseIndex = 0;
+            ghostState.matchFrames = 0;
+            ghostState.restModeUntil = Date.now() + 4000;
+            if (_sideV.line) VoiceCoach.speak(_sideV.line, { tier: 'cue' });
+          } else {
+            VoiceCoach.speak('Again. ' + _nextVoice, false);
+          }
         }
         break;
       }
@@ -4354,7 +4623,11 @@ async function startCamera() {
 
         // Adaptive target — if struggling
         var holdElapsed = Date.now() - ghostState.phaseStartTime;
-        if (!ghostState._lowScoreStart && matchScore < 65) {
+        // 2026-12 sides layer: out of the position entirely is a release
+        // (SideCoach encourages, then ends the side at 10 s) — never "your
+        // range today".
+        if (ghostState.sides && matchScore < 40) ghostState._lowScoreStart = null;
+        else if (!ghostState._lowScoreStart && matchScore < 65) {
           ghostState._lowScoreStart = Date.now();
           ghostState._lowScoreAngle = matchScore;
         }
@@ -4431,7 +4704,8 @@ async function startCamera() {
   // ════════════════════════════════════════════════════════
   var detectOrientation = VyayamCV.detectOrientation;  // R2-W1-9: moved to cv_core.js
 
-  function onRepCounted(count) {
+  // 2026-12: `silent` — the caller speaks its own count line (sides layer).
+  function onRepCounted(count, silent) {
     const el = document.getElementById('repCountDisplay');
     if (el) {
       el.textContent = count;
@@ -4446,7 +4720,7 @@ async function startCamera() {
     }
     const currentSetInput = document.getElementById('reps' + (completedSets + 1));
     if (currentSetInput) currentSetInput.value = count;
-    VoiceCoach.announceRep(count, PRESCRIBED_REPS);
+    if (!silent) VoiceCoach.announceRep(count, PRESCRIBED_REPS);
   }
 
   // ============================================================================
@@ -5064,8 +5338,12 @@ async function startCamera() {
 
     // 2026-07 dark coaches: *_rx fault ambers through the same worst-color
     // contest. AMBER ONLY — dark coaches have no red/safety channel at all.
-    if (!frozen && window.VyayamDark && VyayamDark.FAULTS[ghostState.exerciseType]) {
-      var _dObs = VyayamDark.FAULTS[ghostState.exerciseType];
+    // 2026-12: an observer marked calibrationExempt (a technique check, e.g.
+    // pelvic rotation's straightened knee) also ambers while the arbiter is
+    // only calibrating — never on low-confidence frames.
+    var _dObs = (window.VyayamDark && VyayamDark.FAULTS[ghostState.exerciseType]) || null;
+    var _dPaint = _dObs && (!frozen || (_dObs.calibrationExempt && !Coach.state.confidenceFrozen));
+    if (_dPaint) {
       if (_dObs.amberUntil > Date.now()) {
         var DARK_AMBER = { r: 255, g: 220, b: 0, diff: 999 };
         var _dSegs = _dObs.amberSegs();
@@ -5765,7 +6043,20 @@ async function startCamera() {
       if (pip) pip.style.display = 'block';
       if (bdg) bdg.style.display = 'block';
       if (!vr) return;
-      vr.loop = true;  // loop through the whole demo window so it never freezes on a frame
+      // 2026-12 (Pawan's device test): a held *_rx coach's ghost demo is
+      // ~3 s, so its clip showed once and was cut off. There the demo runs
+      // until the clip has played through twice (DEMO case counts ends).
+      window._demoClipPlays = 0;
+      window._demoStartedAt = Date.now();
+      var _twice = !!(window.ghostState && ghostState.isHoldExercise && window.VyayamDark &&
+                      VyayamDark.PHASES[ghostState.exerciseType]);
+      vr.loop = !_twice;  // loop through the whole demo window so it never freezes on a frame
+      vr.onended = _twice ? function() {
+        window._demoClipPlays = (window._demoClipPlays || 0) + 1;
+        if (window._demoClipPlays < 2 && ghostState.mode === 'DEMO') {
+          try { vr.currentTime = 0; var _p2 = vr.play(); if (_p2 && _p2.catch) _p2.catch(function() {}); } catch (e) {}
+        }
+      } : null;
       // C16 (2026-07 exam): play() rejection (autoplay policy) is async —
       // catch the promise, not just sync throws.
       try { vr.currentTime = 0; var _p = vr.play(); if (_p && _p.catch) _p.catch(function() {}); } catch(e) {}
@@ -5923,6 +6214,8 @@ async function startCamera() {
           try { RepCapture.frame(matchScore, userAngles); } catch (e) { /* never break tracking */ }
           // R6-P3: movement-synced tempo — observer only, zero machine writes.
           try { TempoCoach.frame(); } catch (e) { /* never break tracking */ }
+          // 2026-12 sides layer: one side reading per frame (no-op without sides).
+          try { SideCoach.frame(lm); } catch (e) { /* never break tracking */ }
           updateGhostState(userAngles, matchScore, lm);
           target = getGhostCurrentTarget();
           drawGhostTarget(ctx, target, matchScore || 50, W, H, lm);
@@ -6010,6 +6303,8 @@ async function startCamera() {
     ghostState.matchFrames       = 0;
     ghostState.holdSeconds       = 0;
     if (ghostState.holdInterval) { clearInterval(ghostState.holdInterval); ghostState.holdInterval = null; }
+    // 2026-12 sides layer: a new set starts again on the first side.
+    if (ghostState.sides) { ghostState.sides.reset(ghostState.targetReps); SideCoach.reset(); }
     VoiceCoach.speak('Next set. Match the starting position.', true);
   }
 
@@ -6091,8 +6386,10 @@ async function startCamera() {
     var capturedReps = RepCapture.takeSet();
     // R4g: feed the live fatigue signature (form drop vs set 1 / 2+ ext.).
     try { coachCheckFatigue(capturedReps); } catch (e) { /* coaching never breaks flow */ }
-    var capturedHold = (window.ghostState && ghostState.holdSeconds) ||
-                       (typeof _guidedHold !== 'undefined' && _guidedHold.seconds) || 0;
+    var capturedHold = (window.ghostState && ghostState.sides && ghostState.isHoldExercise)
+      ? SideCoach.setHoldSeconds()   // 2026-12: mean hold per side-hold
+      : ((window.ghostState && ghostState.holdSeconds) ||
+         (typeof _guidedHold !== 'undefined' && _guidedHold.seconds) || 0);
     _completedSetStack.push(setNum);
     var _undoBtn = document.getElementById('undoSetBtn');
     if (_undoBtn) _undoBtn.style.display = 'block';

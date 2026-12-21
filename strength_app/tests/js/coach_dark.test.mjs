@@ -606,4 +606,211 @@ test('ROW_BAND_RX: reach/pull phases score; lean-back faults', () => {
   assert.deepEqual(runFaults(obs, [reach, pull, reach, pull], gs), []);
 });
 
+// ══ 2026-12 Pawan's device test round ═════════════════════════════════════
+
+const P3 = (x, y, z, visibility = 1) => ({ x, y, z, visibility });
+const voteMove = (s, side, n = 4) => { for (let i = 0; i < n; i++) s.vote(side); return s.moveDone(); };
+
+test('2026-12 sides: alternate — right then left is ONE rep; the wrong side never counts', () => {
+  const s = dark.createSides({ mode: 'alternate', first: 'right', unit: 'leg' });
+  s.reset(3);
+  assert.equal(s.expected, 'right');
+  assert.equal(s.startLine(), 'Right leg first.');
+  // Left leg first: rejected, not counted, the right leg is still due.
+  let v = voteMove(s, 'left');
+  assert.deepEqual([v.accept, v.pairDone], [false, false]);
+  assert.equal(v.line, 'That was your left leg. Use your right leg now.');
+  assert.equal(s.expected, 'right');
+  // Right leg: first half accepted, the left leg is due next.
+  ['right', 'right', null, 'right'].forEach((x) => s.vote(x));
+  v = s.moveDone();
+  assert.deepEqual([v.accept, v.pairDone, v.side], [true, false, 'right']);
+  assert.equal(v.line, 'Now your left leg.');
+  assert.equal(s.label(), 'Now: LEFT leg');
+  assert.equal(s.dueLine(), 'Left leg.');
+  // The same side again: rejected.
+  v = voteMove(s, 'right', 3);
+  assert.equal(v.accept, false);
+  assert.equal(v.line, 'That was your right leg. Use your left leg now.');
+  // Left leg (75 % of readings): the pair is done — the counted rep.
+  ['left', 'left', 'left', 'right'].forEach((x) => s.vote(x));
+  v = s.moveDone();
+  assert.deepEqual([v.accept, v.pairDone, v.side], [true, true, 'left']);
+  assert.equal(s.expected, 'right');
+  assert.equal(s.againLine(), 'Right leg.');
+  // Too few readings = unknown: given the benefit of the doubt.
+  s.vote('left'); s.vote('right');
+  v = s.moveDone();
+  assert.deepEqual([v.accept, v.pairDone, v.side], [true, false, 'right']);
+  s.reset(3);
+  assert.deepEqual([s.expected, s.half], ['right', 0]);
+});
+
+test('2026-12 sides: block — every rep on one side, roll over; a rep counts on side two', () => {
+  const s = dark.createSides(dark.PHASES.SIDELYING_ABD_RX.sides);
+  s.reset(2);
+  assert.equal(s.startLine(), 'Left leg on top first.');
+  let v = voteMove(s, 'left');
+  assert.deepEqual([v.accept, v.pairDone, v.switched], [true, false, false]);
+  v = voteMove(s, 'left');
+  assert.deepEqual([v.accept, v.pairDone, v.switched], [true, false, true]);
+  assert.equal(v.line, 'Left side done. Roll over — right leg on top.');
+  assert.equal(s.label(), 'Left 2/2 · Right 0/2');
+  assert.equal(s.dueLine(), 'Right leg on top.');
+  v = voteMove(s, 'left');                 // did not roll over
+  assert.equal(v.accept, false);
+  assert.equal(v.line, 'Roll onto your other side — right leg on top.');
+  v = voteMove(s, 'right');
+  assert.deepEqual([v.accept, v.pairDone], [true, true]);
+  v = voteMove(s, 'right');
+  assert.deepEqual([v.accept, v.pairDone], [true, true]);
+  assert.equal(s.label(), 'Left 2/2 · Right 2/2');
+});
+
+test('2026-12 sides: alternating direction — left first; the side is said with the count', () => {
+  const s = dark.createSides(dark.PHASES.PELVIC_ROT_RX.sides);
+  s.reset(5);
+  assert.equal(s.startLine(), 'Knees to the left first, then to the right.');
+  let v = voteMove(s, 'right');
+  assert.equal(v.accept, false);
+  assert.equal(v.line, 'Alternate sides — go to the left now.');
+  v = voteMove(s, 'left');
+  assert.equal(v.line, 'Left. Now to the right.');
+  assert.equal(s.dueLine(), 'To the right.');
+  v = voteMove(s, 'left');                 // same side twice
+  assert.equal(v.accept, false);
+  assert.equal(v.line, 'Alternate sides — go to the right now.');
+  v = voteMove(s, 'right');
+  assert.equal(v.pairDone, true);
+  assert.equal(s.pairLine(v.side, 1), 'Right — one.');
+  assert.equal(s.againLine(), 'To the left.');
+  assert.equal(s.label(), 'Next: LEFT');
+});
+
+test('2026-12 sides: each lower back unilateral coach declares and reads its side', () => {
+  const want = {
+    SLR_RX: ['alternate', 'right', 'leg'], KNEE_TO_CHEST_RX: ['alternate', 'right', 'knee'],
+    SUPINE_ABD_RX: ['alternate', 'right', 'leg'], PRONE_HIP_EXT_RX: ['alternate', 'left', 'leg'],
+    SIDELYING_ABD_RX: ['block', 'left', 'leg'], PELVIC_ROT_RX: ['alternate', 'left', 'direction'],
+  };
+  for (const [key, [mode, first, unit]] of Object.entries(want)) {
+    const d = dark.PHASES[key];
+    assert.deepEqual([d.sides.mode, d.sides.first, d.sides.unit], [mode, first, unit], key);
+    assert.equal(typeof d.sideOf, 'function', key);
+  }
+  assert.equal(dark.PHASES.KNEE_TO_CHEST_RX.sides.releaseEndSecs, 10);
+
+  // SLR: the leg whose foot is off the floor; feet down = no side yet.
+  const hook = (workAnkle, workKnee) => {
+    const lm = frame();
+    lm[L.leftShoulder] = P(0.25, 0.70); lm[L.rightShoulder] = P(0.25, 0.71);
+    lm[L.leftHip] = P(0.45, 0.70);      lm[L.rightHip] = P(0.45, 0.71);
+    lm[L.leftKnee] = P(0.55, 0.58);     lm[L.leftAnkle] = P(0.62, 0.71);
+    lm[L.rightKnee] = workKnee;         lm[L.rightAnkle] = workAnkle;
+    return lm;
+  };
+  assert.equal(dark.PHASES.SLR_RX.sideOf(hook(P(0.64, 0.52), P(0.56, 0.60))), 'right');
+  assert.equal(dark.PHASES.SLR_RX.sideOf(hook(P(0.72, 0.71), P(0.60, 0.71))), null);
+
+  // Knee to chest: the drawn-in knee; legs flat = none.
+  const drawn = frame();
+  drawn[L.leftShoulder] = P(0.25, 0.70); drawn[L.rightShoulder] = P(0.25, 0.71);
+  drawn[L.leftHip] = P(0.45, 0.70);      drawn[L.rightHip] = P(0.45, 0.71);
+  drawn[L.leftKnee] = P(0.38, 0.58);     drawn[L.rightKnee] = P(0.60, 0.71);
+  assert.equal(dark.PHASES.KNEE_TO_CHEST_RX.sideOf(drawn), 'left');
+  const flat = frame();
+  flat[L.leftShoulder] = P(0.25, 0.70); flat[L.rightShoulder] = P(0.25, 0.71);
+  flat[L.leftHip] = P(0.45, 0.70);      flat[L.rightHip] = P(0.45, 0.71);
+  flat[L.leftKnee] = P(0.60, 0.70);     flat[L.rightKnee] = P(0.60, 0.71);
+  flat[L.leftAnkle] = P(0.75, 0.70);    flat[L.rightAnkle] = P(0.75, 0.71);
+  assert.equal(dark.PHASES.KNEE_TO_CHEST_RX.sideOf(flat), null);
+
+  // Prone hip extension: the lifted leg (left, ~14°); flat = none.
+  const lifted = frame();
+  lifted[L.leftShoulder] = P(0.25, 0.70); lifted[L.rightShoulder] = P(0.25, 0.71);
+  lifted[L.leftHip] = P(0.45, 0.70);      lifted[L.rightHip] = P(0.45, 0.71);
+  lifted[L.leftKnee] = P(0.595, 0.664);   lifted[L.rightKnee] = P(0.60, 0.71);
+  lifted[L.leftAnkle] = P(0.74, 0.628);   lifted[L.rightAnkle] = P(0.75, 0.71);
+  assert.equal(dark.PHASES.PRONE_HIP_EXT_RX.sideOf(lifted), 'left');
+  assert.equal(dark.PHASES.PRONE_HIP_EXT_RX.sideOf(flat), null);
+
+  // Side-lying: the top leg while it is lifted; stacked = none.
+  const side = frame();
+  side[L.leftShoulder] = P(0.30, 0.50); side[L.rightShoulder] = P(0.30, 0.50);
+  side[L.leftAnkle] = P(0.75, 0.40);    side[L.rightAnkle] = P(0.75, 0.62);
+  assert.equal(dark.PHASES.SIDELYING_ABD_RX.sideOf(side), 'left');
+  side[L.leftAnkle] = P(0.75, 0.61);
+  assert.equal(dark.PHASES.SIDELYING_ABD_RX.sideOf(side), null);
+
+  // Supine abduction (camera at the feet): the ankle slid off the midline.
+  const feet = frame();
+  feet[L.leftHip] = P(0.45, 0.50);   feet[L.rightHip] = P(0.55, 0.50);
+  feet[L.leftAnkle] = P(0.47, 0.90); feet[L.rightAnkle] = P(0.75, 0.90);
+  assert.equal(dark.PHASES.SUPINE_ABD_RX.sideOf(feet), 'right');
+  feet[L.rightAnkle] = P(0.53, 0.90);
+  assert.equal(dark.PHASES.SUPINE_ABD_RX.sideOf(feet), null);
+});
+
+test('2026-12 PELVIC_ROT_RX side: knees rolled toward the camera are the near side', () => {
+  // Supine side view (Pawan's demo framing). z: MediaPipe depth, smaller =
+  // closer to the camera. Head at the image left = the RIGHT side is near.
+  const pose = (kneeY, kneeZ, noseX = 0.15) => {
+    const lm = frame();
+    lm[L.nose] = P3(noseX, 0.68, 0);
+    lm[L.leftShoulder] = P3(0.20, 0.70, 0); lm[L.rightShoulder] = P3(0.20, 0.71, 0);
+    lm[L.leftHip] = P3(0.45, 0.70, 0);      lm[L.rightHip] = P3(0.45, 0.71, 0);
+    lm[L.leftKnee] = P3(0.58, kneeY, kneeZ); lm[L.rightKnee] = P3(0.58, kneeY + 0.01, kneeZ);
+    lm[L.leftAnkle] = P3(0.68, 0.71, 0);    lm[L.rightAnkle] = P3(0.68, 0.72, 0);
+    return lm;
+  };
+  const sideOf = dark.PHASES.PELVIC_ROT_RX.sideOf;
+  assert.equal(sideOf(pose(0.62, -0.10)), 'right');   // toward the camera
+  assert.equal(sideOf(pose(0.62, +0.12)), 'left');    // away from it
+  assert.equal(sideOf(pose(0.62, -0.10, 0.85)), 'left');   // filmed from his other side
+  assert.equal(sideOf(pose(0.62, 0.01)), null);       // depth too small to call
+  assert.equal(sideOf(pose(0.48, -0.10)), null);      // knees still up
+});
+
+test('2026-12 PELVIC_ROT_RX: a straightened knee cues "knees bent"; bent or rolled knees never do', () => {
+  const obs = dark.FAULTS.PELVIC_ROT_RX;
+  assert.equal(obs.calibrationExempt, true);
+  const gs = { mode: 'USER_FOLLOWS', isHoldExercise: false, repCount: 0, partialRomReps: 0 };
+  const legs = (lKnee, lAnkle) => {
+    const lm = frame();
+    lm[L.leftShoulder] = P3(0.20, 0.70, 0); lm[L.rightShoulder] = P3(0.20, 0.71, 0);
+    lm[L.leftHip] = P3(0.45, 0.70, 0);      lm[L.rightHip] = P3(0.45, 0.71, 0);
+    lm[L.leftKnee] = lKnee;                 lm[L.leftAnkle] = lAnkle;
+    lm[L.rightKnee] = P3(0.58, 0.49, 0);    lm[L.rightAnkle] = P3(0.68, 0.72, 0);
+    return lm;
+  };
+  const bent = legs(P3(0.58, 0.48, 0), P3(0.68, 0.71, 0));
+  const straight = legs(P3(0.58, 0.705, 0), P3(0.72, 0.71, 0));
+  // Knees rolled toward the camera: the DRAWN angle is ~180°, the 3D angle
+  // is ~67° (still bent) — the reason a 2D check would false-alarm.
+  const rolled = legs(P3(0.55, 0.70, -0.15), P3(0.65, 0.70, 0));
+  obs.resetSet(); obs._lastAt = {};
+  assert.deepEqual(runFaults(obs, Array(10).fill(bent), gs), []);
+  obs.resetSet(); obs._lastAt = {};
+  assert.deepEqual(runFaults(obs, Array(10).fill(rolled), gs), []);
+  obs.resetSet(); obs._lastAt = {};
+  assert.deepEqual(runFaults(obs, Array(10).fill(straight), gs), ['pelvic_knees_bent']);
+  assert.deepEqual(obs.amberSegs().sort(), ['23-25', '25-23', '25-27', '27-25'].sort());
+  // A single straight frame among bent ones is noise, not a fault.
+  obs.resetSet(); obs._lastAt = {};
+  assert.deepEqual(runFaults(obs, [bent, bent, straight, bent, bent, bent, bent, bent], gs), []);
+});
+
+test('2026-12 tempo: every lower back lift/slide phase names its tempo kind or word', () => {
+  const ph = (key, name) => dark.PHASES[key].phases.find((p) => p.name === name);
+  // SLR 'raise' matched no tempo bucket: the lift ran as a silent "Pause".
+  assert.equal(ph('SLR_RX', 'raise').tempoKind, 'con');
+  assert.equal(ph('SLR_RX', 'raise').tempoWord, 'Lift.');
+  assert.equal(ph('SUPINE_ABD_RX', 'out').tempoKind, 'con');
+  assert.equal(ph('SUPINE_ABD_RX', 'in').tempoKind, 'ecc');
+  for (const key of ['PRONE_HIP_EXT_RX', 'SIDELYING_ABD_RX']) {
+    assert.equal(ph(key, 'lift').tempoWord, 'Lift.', key);   // not the squat's "Push up."
+  }
+  assert.equal(dark.angle3(P3(0, 0, 0), P3(1, 0, 0), P3(2, 0, 0)), 180);
+});
+
 // [VYAYAM-DARK-TESTS-END]

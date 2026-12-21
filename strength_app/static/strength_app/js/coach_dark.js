@@ -116,6 +116,141 @@
     };
   }
 
+  // 3D angle at b (degrees) — MediaPipe's z rides the same scale as x.
+  // Fault observers only; the phase machine keeps the 2D calcAngle.
+  function angle3(a, b, c) {
+    var ux = a.x - b.x, uy = a.y - b.y, uz = (a.z || 0) - (b.z || 0);
+    var vx = c.x - b.x, vy = c.y - b.y, vz = (c.z || 0) - (b.z || 0);
+    var n = Math.sqrt(ux * ux + uy * uy + uz * uz) * Math.sqrt(vx * vx + vy * vy + vz * vz);
+    if (!n) return NaN;
+    return Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy + uz * vz) / n))) * 180 / Math.PI;
+  }
+
+  // ── 2026-12 sides layer (Pawan's device test) ──────────────────────────
+  // A unilateral coach declares `sides: { mode, first, unit }` and a
+  // `sideOf(lm)` reader ('left' | 'right' | null — the patient's own side,
+  // as MediaPipe labels it; checked on Pawan's clips, filmed and mirrored).
+  // The template feeds one reading per frame while a movement runs and
+  // calls moveDone() when the movement (a rep half, a block rep or one
+  // hold) ends. Pure: no DOM, no voice, no clock — node-tested.
+  //   alternate — the first side, then the other side = ONE counted rep;
+  //               a movement on the wrong side never counts.
+  //   block     — every rep on the first side, then roll over and the same
+  //               reps on the other side (side-lying: rolling over for every
+  //               rep is not how the exercise is done). A rep counts once
+  //               BOTH sides have done it, so the count rises on side two.
+  var NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six',
+    'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen',
+    'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen',
+    'twenty'];
+  function numberWord(n) { return NUMBER_WORDS[n] || String(n); }
+  function otherSide(s) { return s === 'left' ? 'right' : 'left'; }
+  function capWord(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+  function createSides(spec) {
+    spec = spec || {};
+    var unit = spec.unit || 'leg';
+    var dir = unit === 'direction';
+    var t = {
+      mode: spec.mode === 'block' ? 'block' : 'alternate',
+      first: spec.first === 'left' ? 'left' : 'right',
+      unit: unit,
+      expected: 'right',
+      half: 0,
+      done: { left: 0, right: 0 },
+      targetReps: 10,
+      _votes: { left: 0, right: 0 },
+      reset: function (targetReps) {
+        if (targetReps > 0) this.targetReps = targetReps;
+        this.expected = this.first;
+        this.half = 0;
+        this.done = { left: 0, right: 0 };
+        this.clearVotes();
+      },
+      clearVotes: function () { this._votes = { left: 0, right: 0 }; },
+      vote: function (side) {
+        if (side === 'left' || side === 'right') this._votes[side] += 1;
+      },
+      // The side this movement used: a clear (>= 70 %) majority of at least
+      // three readings, else null (unknown — given the benefit of the doubt).
+      detected: function () {
+        var l = this._votes.left, r = this._votes.right, n = l + r;
+        if (n < 3) return null;
+        if (l >= 0.7 * n) return 'left';
+        if (r >= 0.7 * n) return 'right';
+        return null;
+      },
+      moveDone: function () {
+        var seen = this.detected();
+        var exp = this.expected;
+        this.clearVotes();
+        if (seen && seen !== exp) {
+          return { accept: false, pairDone: false, side: seen, expected: exp,
+                   line: this.wrongLine(seen, exp) };
+        }
+        if (this.mode === 'block') {
+          this.done[exp] += 1;
+          var counted = exp !== this.first;
+          var switched = false;
+          if (!counted && this.done[exp] >= this.targetReps) {
+            this.expected = otherSide(this.first);
+            switched = true;
+          }
+          return { accept: true, pairDone: counted, side: exp, switched: switched,
+                   line: switched ? this.switchLine() : null };
+        }
+        if (this.half === 0) {
+          this.half = 1;
+          this.expected = otherSide(this.first);
+          return { accept: true, pairDone: false, side: exp, line: this.nextLine(exp) };
+        }
+        this.half = 0;
+        this.expected = this.first;
+        return { accept: true, pairDone: true, side: exp, line: null };
+      },
+      startLine: function () {
+        if (dir) return 'Knees to the ' + this.first + ' first, then to the ' + otherSide(this.first) + '.';
+        if (this.mode === 'block') return capWord(this.first) + ' ' + unit + ' on top first.';
+        return capWord(this.first) + ' ' + unit + ' first.';
+      },
+      againLine: function () {
+        if (dir) return 'To the ' + this.first + '.';
+        return capWord(this.first) + ' ' + unit + '.';
+      },
+      // The side due right now (said when a movement starts mid-set).
+      dueLine: function () {
+        if (dir) return 'To the ' + this.expected + '.';
+        return capWord(this.expected) + ' ' + unit + (this.mode === 'block' ? ' on top.' : '.');
+      },
+      nextLine: function (justDone) {
+        if (dir) return capWord(justDone) + '. Now to the ' + otherSide(justDone) + '.';
+        return 'Now your ' + otherSide(justDone) + ' ' + unit + '.';
+      },
+      pairLine: function (side, count) {
+        return capWord(side) + ' — ' + numberWord(count) + '.';
+      },
+      wrongLine: function (seen, exp) {
+        if (dir) return 'Alternate sides — go to the ' + exp + ' now.';
+        if (this.mode === 'block') return 'Roll onto your other side — ' + exp + ' ' + unit + ' on top.';
+        return 'That was your ' + seen + ' ' + unit + '. Use your ' + exp + ' ' + unit + ' now.';
+      },
+      switchLine: function () {
+        return capWord(this.first) + ' side done. Roll over — ' + otherSide(this.first) + ' ' + unit + ' on top.';
+      },
+      label: function () {
+        if (this.mode === 'block') {
+          var o = otherSide(this.first);
+          return capWord(this.first) + ' ' + this.done[this.first] + '/' + this.targetReps +
+                 ' · ' + capWord(o) + ' ' + this.done[o] + '/' + this.targetReps;
+        }
+        if (dir) return 'Next: ' + this.expected.toUpperCase();
+        return 'Now: ' + this.expected.toUpperCase() + ' ' + unit;
+      },
+    };
+    t.reset(10);
+    return t;
+  }
+
   var PHASES = {};
   var FAULTS = {};
   // Cue text mirror for the sync tests (source of truth for SPEECH is
@@ -383,9 +518,13 @@
       'Lower slowly. The knee never bends.',
     ],
     stanceCheck: null,
+    // 2026-12: 'raise' matched none of the tempo guide's name buckets, so
+    // the lift ran as a silent, blank "Pause" chip — the rep seemed to jump
+    // straight to hold and lower. tempoKind/tempoWord name it explicitly.
     phases: [
       { name: 'rest',  duration: 0,    joints: { workingHip: 172 }, voice: 'Leg flat, knee locked' },
-      { name: 'raise', duration: 2000, joints: { workingHip: 128 }, voice: 'Lift the leg — knee straight' },
+      { name: 'raise', duration: 2000, joints: { workingHip: 128 }, voice: 'Lift the leg — knee straight',
+        tempoKind: 'con', tempoWord: 'Lift.' },
       { name: 'hold',  duration: 800,  joints: { workingHip: 128 }, voice: 'Hold' },
       { name: 'lower', duration: 2000, joints: { workingHip: 172 }, voice: 'Lower slowly' },
     ],
@@ -394,6 +533,13 @@
     },
     cues: { workingHip: 'Lift to the height of your bent knee' },
     forceArrows: [],
+    // 2026-12 sides layer: right leg, then the left leg = one rep. The
+    // working leg is the one whose foot is off the floor.
+    sides: { mode: 'alternate', first: 'right', unit: 'leg' },
+    sideOf: function (lm) {
+      var w = _slrWorking(lm);
+      return w.lift > 0.08 ? (w.left ? 'left' : 'right') : null;
+    },
   };
 
   FAULTS.SLR_RX = makeFaults([
@@ -440,6 +586,17 @@
     },
     cues: { workingHip: 'Draw the knee a little closer' },
     forceArrows: [],
+    // 2026-12 (Pawan's device test): one rep = a hold on the right knee,
+    // then the same hold on the left. A hold ends at the prescribed time,
+    // or when the knee has been out of the position for releaseEndSecs.
+    sides: { mode: 'alternate', first: 'right', unit: 'knee',
+             releaseEndSecs: 10, defaultHoldSecs: 30 },
+    sideOf: function (lm) {
+      var lHip = calcAngle(lm[LM.leftShoulder], lm[LM.leftHip], lm[LM.leftKnee]);
+      var rHip = calcAngle(lm[LM.rightShoulder], lm[LM.rightHip], lm[LM.rightKnee]);
+      if (Math.min(lHip, rHip) >= 110) return null;   // no knee drawn in
+      return lHip <= rHip ? 'left' : 'right';
+    },
   };
 
   FAULTS.KNEE_TO_CHEST_RX = makeFaults([]);   // hold-loss handled by the hold gate
@@ -529,9 +686,11 @@
     stanceCheck: null,
     phases: [
       { name: 'center', duration: 0,    joints: { legSpreadPct: 110 }, voice: 'Legs together, toes up' },
-      { name: 'out',    duration: 2000, joints: { legSpreadPct: 200 }, voice: 'Slide the leg out' },
+      { name: 'out',    duration: 2000, joints: { legSpreadPct: 200 }, voice: 'Slide the leg out',
+        tempoKind: 'con', tempoWord: 'Slide out.' },
       { name: 'hold',   duration: 800,  joints: { legSpreadPct: 200 }, voice: 'Hold' },
-      { name: 'in',     duration: 2000, joints: { legSpreadPct: 110 }, voice: 'Slide back to the middle' },
+      { name: 'in',     duration: 2000, joints: { legSpreadPct: 110 }, voice: 'Slide back to the middle',
+        tempoKind: 'ecc', tempoWord: 'Slide back in.' },
     ],
     checkAngles: function (lm) {
       var m = _supAbd(lm);
@@ -539,6 +698,15 @@
     },
     cues: { legSpreadPct: 'Slide the leg a little further out' },
     forceArrows: [],
+    // 2026-12 sides layer: right leg out and back, then the left = one rep.
+    // From the feet the slid leg is the ankle farther from the hip midline.
+    sides: { mode: 'alternate', first: 'right', unit: 'leg' },
+    sideOf: function (lm) {
+      var m = _supAbd(lm);
+      if (!m || m.spreadPct < 150) return null;
+      return Math.abs(lm[LM.leftAnkle].x - m.hipMidX) > Math.abs(lm[LM.rightAnkle].x - m.hipMidX)
+        ? 'left' : 'right';
+    },
   };
 
   var _supAbdBaseX = { v: null };
@@ -593,7 +761,8 @@
     stanceCheck: null,
     phases: [
       { name: 'down',  duration: 0,    joints: { legLiftPct: 4 },  voice: 'Legs stacked' },
-      { name: 'lift',  duration: 2000, joints: { legLiftPct: 42 }, voice: 'Lift the top leg' },
+      { name: 'lift',  duration: 2000, joints: { legLiftPct: 42 }, voice: 'Lift the top leg',
+        tempoWord: 'Lift.' },
       { name: 'hold',  duration: 800,  joints: { legLiftPct: 42 }, voice: 'Hold' },
       { name: 'lower', duration: 2000, joints: { legLiftPct: 4 },  voice: 'Lower slowly' },
     ],
@@ -604,6 +773,15 @@
     },
     cues: { legLiftPct: 'Lift the leg a little higher' },
     forceArrows: [],
+    // 2026-12 sides layer: all reps with the left leg on top (Pawan's demo
+    // lies on his right side), then roll over for the right leg. The top
+    // leg is the higher ankle while it is lifted.
+    sides: { mode: 'block', first: 'left', unit: 'leg' },
+    sideOf: function (lm) {
+      var lift = Math.abs(lm[LM.leftAnkle].y - lm[LM.rightAnkle].y) / _bodyLen(lm) * 100;
+      if (lift < 20) return null;
+      return lm[LM.leftAnkle].y < lm[LM.rightAnkle].y ? 'left' : 'right';
+    },
   };
 
   FAULTS.SIDELYING_ABD_RX = makeFaults([
@@ -758,7 +936,8 @@
     stanceCheck: null,
     phases: [
       { name: 'rest',  duration: 0,    joints: { legLift: 5 },  voice: 'Legs flat' },
-      { name: 'lift',  duration: 2000, joints: { legLift: 50 }, voice: 'Lift the leg — knee straight' },
+      { name: 'lift',  duration: 2000, joints: { legLift: 50 }, voice: 'Lift the leg — knee straight',
+        tempoWord: 'Lift.' },
       { name: 'hold',  duration: 800,  joints: { legLift: 50 }, voice: 'Hold' },
       { name: 'lower', duration: 2000, joints: { legLift: 5 },  voice: 'Lower slowly' },
     ],
@@ -767,6 +946,13 @@
     },
     cues: { legLift: 'Lift the straight leg a few inches' },
     forceArrows: [],
+    // 2026-12 sides layer: left leg (as in Pawan's demo), then the right
+    // leg = one rep, so both legs are always trained.
+    sides: { mode: 'alternate', first: 'left', unit: 'leg' },
+    sideOf: function (lm) {
+      var w = _pheWorking(lm);
+      return w.elev >= 8 ? (w.left ? 'left' : 'right') : null;
+    },
   };
 
   FAULTS.PRONE_HIP_EXT_RX = makeFaults([
@@ -788,10 +974,19 @@
   // ── pelvic_rotation_rx — supine knee rolls, side view ───────────────────
   // Primary: height of the higher knee above the hip line, as a share of
   // body length (shoulder mid to ankle mid) x180. Knees up read 74-88 on
-  // Pawan's demo, knees lowered to either side 20-47. From the side the
-  // camera cannot tell left from right, so each side counts as one rep
-  // (as the catalog text says). No fault channel: "shoulders down" and
-  // "knees together" are not reliably visible from the side.
+  // Pawan's demo, knees lowered to either side 20-47.
+  // 2026-12 (Pawan's device test): left, then right = one rep. The side
+  // comes from depth: knees rolled toward the camera sit in front of the
+  // hips (MediaPipe z below the hips' z), away from it behind. On Pawan's
+  // demo the six rolls read knee-minus-hip z of -0.08..-0.09 and
+  // +0.10..+0.13, alternating, filmed and mirrored. "Shoulders down" and
+  // "knees together" stay unchecked: not reliably visible from the side.
+  function _pelvicKneeHeight(lm) {
+    var hipY = (lm[LM.leftHip].y + lm[LM.rightHip].y) / 2;
+    var kneeY = Math.min(lm[LM.leftKnee].y, lm[LM.rightKnee].y);
+    return Math.max(0, Math.min(100, (hipY - kneeY) / _bodyLen(lm) * 180));
+  }
+
   PHASES.PELVIC_ROT_RX = {
     name: 'Pelvic Rotation',
     bodyOrientation: 'supine',
@@ -807,18 +1002,62 @@
       { name: 'center', duration: 0,    joints: { kneeHeight: 80 }, voice: 'Knees up, together' },
       { name: 'lower',  duration: 2500, joints: { kneeHeight: 30 }, voice: 'Lower both knees to one side' },
       { name: 'hold',   duration: 800,  joints: { kneeHeight: 30 }, voice: 'Hold' },
-      { name: 'return', duration: 2500, joints: { kneeHeight: 80 }, voice: 'Back to the middle' },
+      { name: 'return', duration: 2500, joints: { kneeHeight: 80 }, voice: 'Back to the middle',
+        tempoWord: 'Back to the middle.' },
     ],
     checkAngles: function (lm) {
-      var hipY = (lm[LM.leftHip].y + lm[LM.rightHip].y) / 2;
-      var kneeY = Math.min(lm[LM.leftKnee].y, lm[LM.rightKnee].y);
-      return { kneeHeight: Math.max(0, Math.min(100, (hipY - kneeY) / _bodyLen(lm) * 180)) };
+      return { kneeHeight: _pelvicKneeHeight(lm) };
     },
     cues: { kneeHeight: 'Move both knees together, slowly' },
     forceArrows: [],
+    sides: { mode: 'alternate', first: 'left', unit: 'direction' },
+    sideOf: function (lm) {
+      if (_pelvicKneeHeight(lm) >= 55) return null;   // knees up: no side yet
+      var dz = (lm[LM.leftKnee].z + lm[LM.rightKnee].z) / 2 -
+               (lm[LM.leftHip].z + lm[LM.rightHip].z) / 2;
+      if (!isFinite(dz) || Math.abs(dz) < 0.03) return null;
+      // Supine, camera at the side: head at the image left means the
+      // person's RIGHT side faces the camera (head at the right: the left).
+      var headLeft = lm[LM.nose].x < (lm[LM.leftHip].x + lm[LM.rightHip].x) / 2;
+      var near = headLeft ? 'right' : 'left';
+      return dz < 0 ? near : otherSide(near);
+    },
   };
 
-  FAULTS.PELVIC_ROT_RX = makeFaults([]);   // see note above: no honest fault channel
+  // 2026-12 (Pawan's device test): straightening a knee went unflagged.
+  // The 2D knee angle cannot judge it here — rolling the knees toward the
+  // camera opens the drawn angle to 160-180° with the knee still bent. On
+  // the better-seen leg the 3D angle >= 135° AND the 2D angle >= 145°, in
+  // 6 of the last 8 frames: on Pawan's demo (filmed and mirrored) that
+  // never fired on his bent knees; on his straight SLR leg it fired on
+  // 86-96 % of frames. The far leg is not judged (its landmarks are
+  // guesses from the side).
+  var _pelvicKneeWin = [];
+  FAULTS.PELVIC_ROT_RX = makeFaults([
+    {
+      cue: 'pelvic_knees_bent', modes: ['WAITING', 'GHOST_LEADS', 'USER_FOLLOWS'], minMs: 400,
+      test: function (lm) {
+        var left = vis(lm[LM.leftKnee]) + vis(lm[LM.leftAnkle]) >=
+                   vis(lm[LM.rightKnee]) + vis(lm[LM.rightAnkle]);
+        var hp = lm[left ? LM.leftHip : LM.rightHip];
+        var kn = lm[left ? LM.leftKnee : LM.rightKnee];
+        var ak = lm[left ? LM.leftAnkle : LM.rightAnkle];
+        var straight = vis(kn) > 0.7 && vis(ak) > 0.7 &&
+                       angle3(hp, kn, ak) >= 135 && calcAngle(hp, kn, ak) >= 145;
+        _pelvicKneeWin.push(straight);
+        if (_pelvicKneeWin.length > 8) _pelvicKneeWin.shift();
+        var n = 0;
+        for (var i = 0; i < _pelvicKneeWin.length; i++) if (_pelvicKneeWin[i]) n++;
+        return n >= 6 ? kneeShinSegs(left) : null;
+      },
+    },
+  ]);
+  // Technique, not a range judgment: this cue and its amber also run in
+  // the first-set calibration window (coach_core cue flag).
+  FAULTS.PELVIC_ROT_RX.calibrationExempt = true;
+  var _pelvicReset = FAULTS.PELVIC_ROT_RX.resetSet.bind(FAULTS.PELVIC_ROT_RX);
+  FAULTS.PELVIC_ROT_RX.resetSet = function () { _pelvicKneeWin.length = 0; _pelvicReset(); };
+  CUE_IDS.push('pelvic_knees_bent');
 
   // [VYAYAM-DARK-DEFS-END]
 
@@ -826,6 +1065,8 @@
     PHASES: PHASES,
     FAULTS: FAULTS,
     CUE_IDS: CUE_IDS,
+    createSides: createSides,
+    angle3: angle3,
     makeFaults: makeFaults,   // exported for node tests
     install: function (registry) {
       for (var key in PHASES) {
