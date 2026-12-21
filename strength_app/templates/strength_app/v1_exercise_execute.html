@@ -3777,8 +3777,15 @@ async function startCamera() {
       if (moving) s.vote(side);
     },
     // Hold, in WAITING: say which side first, once per set.
+    // The between-sets rest timer is on screen (startRest / skipRest).
+    resting: function() {
+      var w = document.getElementById('restTimerWrap');
+      return !!(w && w.style.display === 'block');
+    },
     announceOnce: function() {
       if (this._announced || !ghostState.sides) return;
+      if (completedSets >= PRESCRIBED_SETS) return;   // every set is done
+      if (this.resting()) return;                     // said when the rest ends
       this._announced = true;
       VoiceCoach.speak(ghostState.sides.startLine() + ' Draw it in and hold.', { tier: 'cue' });
       this.paint();
@@ -4081,8 +4088,14 @@ async function startCamera() {
         // R6-P2: rep machine gated while the briefing plays (20s hard cap
         // inside Briefing.active() — a TTS wedge can never lock the session).
         if (Briefing.active()) break;
-        // 2026-12 sides layer: a held exercise names its first side here.
-        if (ghostState.sides && ghostState.isHoldExercise) SideCoach.announceOnce();
+        // 2026-12 sides layer: a held exercise names its first side here,
+        // and its next set's first hold waits for the rest to end (the
+        // finished set moves on by itself, so the patient may still be
+        // holding the knee in).
+        if (ghostState.sides && ghostState.isHoldExercise) {
+          if (SideCoach.resting()) { ghostState.matchFrames = 0; break; }
+          SideCoach.announceOnce();
+        }
         // Stance check — WARN but don't block (soft gate)
         var stanceResult = checkStanceWidth(lm, ghostState.exerciseDef.stanceCheck || null);
         if (!stanceResult.ok) {
