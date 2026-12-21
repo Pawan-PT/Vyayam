@@ -75,6 +75,10 @@
     slr_knee_straight:   { text: 'Keep that knee locked straight',            priority: 'primary' },
     prone_hips_flat:     { text: 'Keep your hips on the floor',               priority: 'primary' },
     pelvis_still:        { text: 'Keep your pelvis still',                    priority: 'primary' },
+    // 2026-12: a technique check, not a range judgment — it also speaks in
+    // the first-set calibration window (calibrationExempt).
+    pelvic_knees_bent:   { text: 'Keep your knees bent',                      priority: 'primary',
+                           calibrationExempt: true },
     press_even:          { text: 'Press both arms up together',               priority: 'primary' },
     row_sit_tall:        { text: 'Sit tall — pull with your back',            priority: 'primary' },
   };
@@ -186,7 +190,9 @@
         var isSafety = def.priority === 'safety';
 
         if (state.confidenceFrozen) return { action: 'suppress', reason: 'low_confidence' };
-        if (state.calibrating && !isSafety) return { action: 'suppress', reason: 'calibrating' };
+        if (state.calibrating && !isSafety && !def.calibrationExempt) {
+          return { action: 'suppress', reason: 'calibrating' };
+        }
         if (state.fatigued && !isSafety) return { action: 'suppress', reason: 'fatigued' };
         if (state.faded[cueId]) {
           // 3-strike silence — but say the quality line exactly once.

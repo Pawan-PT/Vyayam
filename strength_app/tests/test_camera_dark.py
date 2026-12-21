@@ -46,7 +46,8 @@ DARK_COACHES = {
     # 2026-12 lower back protocol coaches
     'prone_hip_extension_rx': ('ex_prone_hip_extension', 'PRONE_HIP_EXT_RX',
                                False, []),
-    'pelvic_rotation_rx': ('ex_pelvic_rotation', 'PELVIC_ROT_RX', False, []),
+    'pelvic_rotation_rx': ('ex_pelvic_rotation', 'PELVIC_ROT_RX', False,
+                           ['pelvic_knees_bent']),
 }
 
 # 2026-12: switched on for the lower back protocol (feat/lbp-camera). Each

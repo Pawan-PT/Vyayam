@@ -122,6 +122,23 @@ test('calibration: first set opens frozen + announced, only safety passes, ends 
   assert.equal(a.colorsFrozen(), false);
 });
 
+test('2026-12: a calibrationExempt cue speaks during first-set calibration; others stay quiet', () => {
+  assert.equal(coach.CUES.pelvic_knees_bent.calibrationExempt, true);
+  const a = coach.createArbiter();
+  a.setStarted(1, 10);
+  assert.equal(a.isCalibrating(), true);
+  assert.equal(a.requestCue('slr_knee_straight', 0).action, 'suppress');
+  const d = a.requestCue('pelvic_knees_bent', 100);
+  assert.equal(d.action, 'speak');
+  assert.equal(d.interrupt, false);   // amber-first: never the safety channel
+  // The other gates still hold: low confidence silences it too.
+  const b = coach.createArbiter();
+  b.setStarted(1, 10);
+  b.confidence(false, 0);
+  b.confidence(false, 1500);
+  assert.equal(b.requestCue('pelvic_knees_bent', 1600).action, 'suppress');
+});
+
 test('confidence gate: trips after 1s, speaks once per episode, resumes', () => {
   const a = freshArbiter();
   assert.equal(a.confidence(false, 0).frozen, false);      // not yet 1s
